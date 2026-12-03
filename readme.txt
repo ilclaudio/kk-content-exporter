@@ -12,11 +12,11 @@ Share WordPress content with other websites and applications through custom JSON
 
 == Description ==
 
-KK Content Exporter makes your WordPress content available to other websites, applications and importers in a JSON format you define.
+KK Content Exporter publishes your WordPress content as custom JSON feeds. Choose which content and fields to include, define the names of the fields, and adapt their values to the structure you need.
 
-Use the feeds to import content into other WordPress sites or external systems, adapting fields and values to the destination's needs.
+Use a feed directly to display articles on another website, provide data to a mobile app or publish a custom JSON representation of your content. Feeds can also supply an importer that copies content into another WordPress site or external system.
 
-Combine posts, pages and custom post types in one JSON feed with a common structure. Define shared rules and add exceptions for each post type, mapping different source fields to the same output keys.
+Combine posts, pages and public custom post types in one JSON feed with a common structure. Mapping rules connect source fields to the names you choose in the JSON output. Define shared rules and add exceptions for each post type, so different source fields can use the same output names.
 
 Feeds are available through dedicated, read-only REST API endpoints. The original content stays unchanged.
 
@@ -31,7 +31,7 @@ Feeds are available through dedicated, read-only REST API endpoints. The origina
 * Share public feeds or require an Application Password, with pagination and a configurable page limit.
 * Let applications read only what changed, with date filters.
 
-Only published, non-password-protected content and selected fields are exported. The plugin makes no requests to external services: it provides the feeds, while the external system reads them, imports the content and keeps its own copy up to date.
+Only published, non-password-protected content and selected fields are exposed. Media attachments cannot be selected as a source; images are shared as URLs. The plugin serves JSON when requested and makes no requests to external services. Applications can use the data directly; importing or synchronizing a separate copy is optional and handled by those applications.
 
 == Installation ==
 
@@ -98,6 +98,10 @@ You can select post meta with simple values, such as text, numbers and booleans,
 
 Only mapped author fields: ID, display name and archive URL (the URL requires confirmation), never e-mail. The preview warns when the display name matches the login or the archive URL may reveal it.
 
+= What happens when a field has no value? =
+
+Every item includes every JSON key configured in the mapping. A missing value is returned as `null`; an empty text stays `""` and an empty list stays `[]`.
+
 = How do I read an authenticated feed? =
 
 Choose **Authenticated** under **Access** and save the feed. Your application must use HTTPS and a WordPress Application Password for an authorized user. Administrators receive access when the plugin is activated. Being logged into WordPress in a browser is not enough.
@@ -117,9 +121,9 @@ Revoke the password or delete the user when no longer needed. The plugin never g
 
 = How can an application read only what changed? =
 
-Use `modified_after` with the previous reading time in ISO 8601 with a time zone, for example `?modified_after=2026-11-01T10:00:00Z`. The other date filters are `modified_before` and `published_after`.
+Use `modified_after` with a time in ISO 8601 with a time zone, for example `?modified_after=2026-11-01T10:00:00Z`. To read a fixed time window, also set `modified_before`. Process all pages before advancing the saved time for the next reading. The other date filter is `published_after`.
 
-Saving an item updates its modification date. Changes made only to custom fields, terms or the featured image by code may leave that date unchanged, so date filters miss them until the item is saved again. Applications should also read the whole feed periodically.
+Saving an item updates its modification date. Changes made only to custom fields, terms or the featured image by code may leave that date unchanged, so date filters miss them until the item is saved again. Deleted or unpublished items disappear from the feed without a deletion notification. Applications should also read the whole feed periodically to reconcile their copy with the source.
 
 = Does it work on a multilingual site? =
 
@@ -139,7 +143,7 @@ No. It leaves the original content, its visibility and WordPress's existing REST
 
 = Is the plugin available in my language? =
 
-The plugin is written in English. Translations are made by the community on translate.wordpress.org, and WordPress installs them automatically on sites in that language. Anyone can contribute a translation.
+The plugin is written in English. Translations are made by the community on translate.wordpress.org. When a language pack is available, WordPress installs it automatically on sites in that language. Anyone can contribute a translation.
 
 = Does the plugin work on a multisite network? =
 
