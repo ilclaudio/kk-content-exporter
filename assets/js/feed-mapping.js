@@ -18,7 +18,7 @@
  * Rows can be added, removed and moved. The script keeps the mapping in a hidden field
  * `kkce_feed[mapping]` that it creates itself: without JavaScript the field does not exist and the saved
  * mapping stays as it is. The checks made here only help while typing: the server checks the whole
- * mapping again when the feed is saved, and a refused mapping comes back with its errors (`data.draft`).
+ * mapping again when the feed is saved; a refused mapping is not kept, only its errors come back (`data.refused`).
  * A sensitive field is exported only when its row confirms it with the box "I understand, publish this value".
  *
  * The catalog of the sources comes from the page; when the checked post types change, a new one is asked
@@ -168,23 +168,12 @@
 	}
 
 	/**
-	 * Mapping the editor starts from: a refused draft, read from its JSON text so that empty maps stay objects,
-	 * otherwise the saved mapping.
+	 * Mapping the editor starts from: the saved one (a refused mapping is not kept by the server).
 	 *
 	 * @param {Object} data Initial data of the box.
 	 * @return {Object} Mapping with a list of rows.
 	 */
 	function initialMapping( data ) {
-		if ( data.draft && data.draft.readable && 'string' === typeof data.draft.mapping ) {
-			try {
-				const draft = JSON.parse( data.draft.mapping );
-				if ( draft && Array.isArray( draft.rows ) ) {
-					return draft;
-				}
-			} catch ( error ) {
-				// The server checked the text: a failure here leaves the saved mapping.
-			}
-		}
 		return data.mapping && Array.isArray( data.mapping.rows ) ? data.mapping : { version: 1, rows: [] };
 	}
 
@@ -261,8 +250,9 @@
 	}
 
 	/**
-	 * Text of an output key for the interface. A structured key in a refused draft cannot be converted to text
-	 * safely; it is shown empty while the original row is kept unchanged.
+	 * Text of an output key for the interface. A structured key in a row the editor cannot edit (for example
+	 * a mapping of a later version) cannot be converted to text safely; it is shown empty while the original
+	 * row is kept unchanged.
 	 *
 	 * @param {Object} row Row of the mapping.
 	 * @return {string} Key, or an empty string for an incompatible type.
@@ -334,7 +324,7 @@
 	}
 
 	/**
-	 * Prepares a row for the interface when it enters the editor (saved or refused mapping, proposed rows): an
+	 * Prepares a row for the interface when it enters the editor (saved mapping, proposed rows): an
 	 * editable row always has the general scope `*`, empty when missing, so that drawing only reads the data. The
 	 * hidden field is not affected: empty scopes are left out when the row is written.
 	 *
@@ -404,8 +394,8 @@
 	 * @return {string[]} Source identifiers.
 	 */
 	function rowSources( row ) {
-		// A refused row with incompatible nested types is displayed as non-editable. None of its sources may be
-		// traversed, including when collecting unlisted meta keys after the first render.
+		// A row with incompatible nested types (for example of a later version) is displayed as non-editable. None
+		// of its sources may be traversed, including when collecting unlisted meta keys after the first render.
 		if ( ! isEditable( row ) ) {
 			return [];
 		}
@@ -966,12 +956,12 @@
 		let metaTyped = '';
 		let request = 0;
 		let timer = null;
-		// A saved mapping is never replaced by the proposed rows; an empty one is, until it is touched.
-		let touched = mapping.rows.length > 0;
-		// Saved rows start closed. A refused draft is work the administrator is correcting: its rows stay open.
-		const draftShown = !! ( data.draft && data.draft.readable && mapping !== data.mapping );
+		// A saved mapping is never replaced by the proposed rows; an empty one is, until it is touched. After a
+		// refused save the rows are not proposed either: the box shows the saved mapping, as its notice says.
+		let touched = mapping.rows.length > 0 || !! data.refused;
+		// Saved rows start closed.
 		let rows = mapping.rows.map( function ( row ) {
-			return { uid: nextId++, data: withGeneralScope( row ), autoKey: null, collapsed: ! draftShown };
+			return { uid: nextId++, data: withGeneralScope( row ), autoKey: null, collapsed: true };
 		} );
 
 		const list = el( 'ol', { className: 'kkce-mapping-rows' } );
@@ -1034,22 +1024,20 @@
 		} );
 
 		/**
-		 * Notice of the mapping refused by the last save, with its errors: the box shows that mapping again
-		 * (or the saved one, when the refused text could not be read).
+		 * Notice of the mapping refused by the last save, with its errors. The refused mapping is not kept: the
+		 * box shows the saved one, so the errors name the rows by their position in the mapping that was sent.
 		 *
 		 * @return {HTMLElement|null} The notice, or null without a refused mapping.
 		 */
 		function renderRefused() {
-			if ( ! data.draft || ! Array.isArray( data.draft.errors ) ) {
+			if ( ! data.refused || ! Array.isArray( data.refused.errors ) ) {
 				return null;
 			}
 			const notice = el( 'div', { className: 'notice notice-error inline kkce-mapping-refused', role: 'alert' } );
-			notice.appendChild( el( 'p', {}, data.draft.readable
-				? __( 'This mapping was not saved: it is shown as you sent it. Fix the errors below and update the feed; until then the previous mapping is used.', 'kk-content-exporter' )
-				: __( 'The mapping you sent could not be read and was not saved: the saved mapping is shown.', 'kk-content-exporter' ) ) );
+			notice.appendChild( el( 'p', {}, __( 'The mapping you sent was not saved: the saved mapping is shown and still used. Make your changes again, avoiding these errors (rows are numbered as in the mapping you sent), then update the feed.', 'kk-content-exporter' ) ) );
 			const items = el( 'ul' );
-			data.draft.errors.forEach( function ( error ) {
-				items.appendChild( el( 'li', {}, errorMessage( error ) ) );
+			data.refused.errors.forEach( function ( error ) {
+				items.appendChild( el( 'li', {}, errorMessage( error, false ) ) );
 			} );
 			notice.appendChild( items );
 			return notice;
@@ -1217,12 +1205,15 @@
 		}
 
 		/**
-		 * Message of an error of the mapping returned by the preview route.
+		 * Message of an error of the mapping: returned by the preview route, or by the save of a refused mapping.
 		 *
-		 * @param {Object} error Error (`row`, `field`, `code`).
+		 * @param {Object}  error   Error (`row`, `field`, `code`).
+		 * @param {boolean} withKey Whether to name the key of the row: false when the rows on screen are not the
+		 *                          ones the error is about (the errors of a refused mapping, while the saved one
+		 *                          is shown).
 		 * @return {string} Message.
 		 */
-		function errorMessage( error ) {
+		function errorMessage( error, withKey = true ) {
 			const fields = {
 				key: __( 'JSON key', 'kk-content-exporter' ),
 				kind: __( 'Rule', 'kk-content-exporter' ),
@@ -1259,8 +1250,15 @@
 				message = __( 'the same value is written more than once', 'kk-content-exporter' );
 			}
 			const label = fields[ error.field ] || error.field;
+			// The errors of a refused save do not keep the name of an unexpected setting (it was typed by the user).
+			if ( 'unknown_field' === error.code && '' === error.field ) {
+				message = __( 'a setting that is not expected', 'kk-content-exporter' );
+			}
 
 			if ( error.row < 0 ) {
+				if ( 'unknown_field' === error.code && '' === error.field ) {
+					return __( 'The mapping has a setting that is not expected.', 'kk-content-exporter' );
+				}
 				if ( 'json' === error.code || 'not_object' === error.code ) {
 					return __( 'The mapping cannot be read.', 'kk-content-exporter' );
 				}
@@ -1269,6 +1267,15 @@
 				}
 				/* translators: 1: part of the mapping, 2: what is wrong with it. */
 				return sprintf( __( 'Mapping, %1$s: %2$s', 'kk-content-exporter' ), label, message );
+			}
+
+			if ( ! withKey ) {
+				if ( '' === error.field ) {
+					/* translators: 1: position of the row, 2: what is wrong with it. */
+					return sprintf( __( 'Row %1$d: %2$s', 'kk-content-exporter' ), error.row + 1, message );
+				}
+				/* translators: 1: position of the row, 2: setting of the row, 3: what is wrong with it. */
+				return sprintf( __( 'Row %1$d, %2$s: %3$s', 'kk-content-exporter' ), error.row + 1, label, message );
 			}
 
 			const row = rows[ error.row ];
@@ -1289,7 +1296,7 @@
 		 */
 		function commit( byUser ) {
 			rows.forEach( function ( row ) {
-				// Editing the key or output type can make a refused row editable for the first time.
+				// Editing the key or output type can make a row that could not be edited editable for the first time.
 				withGeneralScope( row.data );
 				tidy( row.data );
 			} );
@@ -3022,14 +3029,6 @@
 		if ( metaKeys.length && catalog.post_types.length ) {
 			// Keys of the saved mapping that are not among the keys in use: ask for a catalog that lists them.
 			loadCatalog( catalog.post_types );
-		}
-		if ( data.draft && data.draft.readable ) {
-			// A refused mapping shown again is not saved: leaving the page asks for confirmation. Sent after the
-			// other scripts of the page have bound their listeners.
-			touched = true;
-			window.setTimeout( function () {
-				field.dispatchEvent( new Event( 'change', { bubbles: true } ) );
-			} );
 		}
 	}
 

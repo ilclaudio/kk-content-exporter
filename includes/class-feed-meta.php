@@ -231,6 +231,25 @@ final class Feed_Meta {
 	}
 
 	/**
+	 * Sanitizes the free texts of a canonical mapping (values, templates, texts to match, fixed outputs) as
+	 * WordPress sanitizes the content of a post: through `wp_kses_post()` when the current user cannot post
+	 * unfiltered HTML, unchanged when the user can (`unfiltered_html`, the administrators of a single site).
+	 *
+	 * The other parts of a mapping (keys, rules, types, sources, options) are checked against closed lists by
+	 * `Mapping_Validator`, so they are never arbitrary.
+	 *
+	 * @param array<mixed> $mapping Canonical mapping.
+	 * @return array<mixed> The mapping, with its free texts sanitized when the user cannot post unfiltered HTML.
+	 */
+	public static function sanitize_free_texts( array $mapping ): array {
+		if ( current_user_can( 'unfiltered_html' ) ) {
+			return $mapping;
+		}
+
+		return Output\Mapping::map_free_texts( $mapping, static fn( string $text ): string => wp_kses_post( $text ) );
+	}
+
+	/**
 	 * Checks a mapping before it is stored and gives the canonical JSON text of a valid one.
 	 *
 	 * A sanitizer cannot refuse a value, so a text that is not a valid mapping (damaged JSON, unknown
@@ -238,6 +257,7 @@ final class Feed_Meta {
 	 * safe because nothing is exported without a mapping. The editor reports the errors before saving.
 	 * The text is encoded as WordPress does (ASCII only, `\uXXXX` for accents), so it does not depend on the
 	 * character set of the database. A canonical text larger than `Mapping::MAX_BYTES` is not stored either.
+	 * The free texts go through `sanitize_free_texts()`; a mapping that this makes invalid is not stored.
 	 *
 	 * @param mixed $value Raw value.
 	 * @return string Canonical JSON text, or an empty string.
@@ -246,6 +266,13 @@ final class Feed_Meta {
 		$mapping = Output\Mapping_Validator::parse( $value );
 		if ( null === $mapping ) {
 			return '';
+		}
+
+		if ( ! current_user_can( 'unfiltered_html' ) ) {
+			$mapping = Output\Mapping_Validator::parse( wp_json_encode( self::sanitize_free_texts( $mapping ) ) );
+			if ( null === $mapping ) {
+				return '';
+			}
 		}
 
 		// The canonical text can be larger than the submitted one (accents become `\uXXXX`): a text above

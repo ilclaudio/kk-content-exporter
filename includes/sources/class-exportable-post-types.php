@@ -13,8 +13,9 @@ defined( 'ABSPATH' ) || exit;
  * The one rule on the post types a feed can read: the public ones, `attachment` excluded.
  *
  * `selectable()` is the only place that asks WordPress for them; `split()` is pure and divides a request
- * against a list already read, so a caller reads the list once. Used by the feed editor and the admin
- * routes of the mapping editor.
+ * against a list already read, so a caller reads the list once. Used by the feed editor, the admin
+ * routes of the mapping editor and the public feed endpoint (`Feed_Routes::serve()`, which reads only the post
+ * types of a feed that can still be exported).
  */
 final class Exportable_Post_Types {
 

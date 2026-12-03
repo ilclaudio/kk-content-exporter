@@ -9,6 +9,12 @@ follows [Semantic Versioning](https://semver.org/). The version of the first ent
 Allowed TAGS: Added, Changed, Deprecated, Removed, Fixed, Security.
 
 
+## [1.0.2] - 2026-12-03
+### Security
+- A mapping refused on save is no longer kept as a draft: only its errors are kept and shown, and the saved mapping stays.
+- Free texts of a mapping (values, templates, texts to match) are sanitized with `wp_kses_post()` for users without `unfiltered_html`, as the content of posts.
+- A damaged settings option keeps the feeds closed (not served, authentication required) instead of restoring the defaults.
+
 ## [1.0.1] - 2026-11-28
 ### Fixed
 - The editor survives malformed rows in a refused mapping draft.

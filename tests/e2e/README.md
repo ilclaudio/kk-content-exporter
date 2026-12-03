@@ -64,7 +64,8 @@ test.
 | `template.spec.js` | `the text length limit is serialized only for text and kept on save` | Checks that the length control, in the closed section of the advanced options, and the submitted mapping include a limit only for Text; the title of the section says "maximum length 20"; switching to HTML hides and omits it, switching back restores it, and saving keeps it with the section closed and its title unchanged. |
 | `lookup.spec.js` | `lookup lines and the default survive editing and saving` | Checks that the help of the rule and its link to the guide (new tab) follow the rule chosen; adds three lines, moves one up and removes another; checks a representative preview value and keeps both remaining pairs, their order and the default after saving. |
 | `condition.spec.js` | `condition controls switch between checks and keep their outputs on save` | Switches from a check without a comparison value to a single value and then a multiline list; configures Field and Fixed text outputs, checks a representative preview value and keeps the comparison, values and outputs after saving. |
-| `draft.spec.js` | `a refused draft keeps incomplete rows editable and survives rows of an unexpected shape` | Opens a refused mapping with unfinished rows and malformed nested values in all five rules, including incompatible keys, output types and options. Checks that unsupported rows are kept unchanged and shown as non-editable without JavaScript errors, while incomplete rows, zero, false and HTML templates stay editable; correcting an incompatible key or output type prepares the newly editable controls. |
+| `refused.spec.js` | `a refused mapping keeps the saved one and lists its errors` | Sends, as a tampered request would, a mapping that the server refuses (key in a wrong format, unknown setting, script in a template) and saves the feed. Checks that the refused mapping is not kept: the saved mapping is shown, the notice lists the errors by the row of the mapping sent, nothing of the refused text appears, and the notice is shown only once. |
+| `refused.spec.js` | `after a refused save an empty saved mapping is not replaced by the proposed rows` | With two post types and an empty saved mapping, the catalog proposes the row `type`; after a refused save the box shows the saved mapping as it is, empty, and the hidden field has no rows. |
 | `rows.spec.js` | `rows keep the order chosen with the move and remove buttons` | Adds three rows, moves the third up and removes the first; after save and reload there are two rows, in the chosen order, closed: the header sums them up (`aria-expanded="false"`, controls hidden). Opens and closes one row, then all with "Expand all" and "Collapse all"; leaving the page then does not warn about unsaved changes. |
 | `accessibility.spec.js` | `the feed editor with a row of every rule` | Opens a feed with a saved row of every rule and its preview, opens every row (so the lookup table is shown), then runs axe (WCAG 2.x A and AA) on the two boxes of the plugin. |
 | `accessibility.spec.js` | `the list of the feeds, the settings page and the guide` | Runs axe on the columns of the plugin in the list of the feeds, on the settings page and on the Condition tab of the guide (the current tab marked with `aria-current`). |
@@ -74,10 +75,9 @@ test.
 - **Data:** every test creates what it needs with `createFixtures( name, options )` and deletes it in
   `afterEach` with `cleanupFixtures()` (`support/wp.js`). The data is made by WP-CLI inside the container
   (`support/fixtures.php`): a feed with its post types and, if given, a saved mapping (`rows`), plus
-  published posts and pages by the administrator. Optional `draft: { mapping, errors }` keeps a refused
-  mapping for the administrator in the same call. Optional `locale` changes the administrator's language
+  published posts and pages by the administrator. Optional `locale` changes the administrator's language
   and returns `previous_locale`; pass it to `cleanupFixtures( { locale: data.previous_locale } )` to
-  restore it during cleanup. These options avoid separate WP-CLI startups. Every object has a slug that
+  restore it during cleanup. This option avoids a separate WP-CLI startup. Every object has a slug that
   starts with `kkce-e2e-`, and cleanup deletes only those objects. `wp( [ ... ] )` runs other WP-CLI commands.
 - **Editor:** `support/editor.js` opens a feed (`openFeed`), adds a row with a rule and a key (`addRow`),
   gives the preview (`preview`) and saves (`saveFeed`). Saving submits the form and waits for the server's

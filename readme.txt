@@ -4,7 +4,7 @@ Tags: export, json, rest-api, feed, content
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.3
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -156,5 +156,5 @@ It works on a single site. Network activation is not supported in this version: 
 
 == Changelog ==
 
-= 1.0.1 =
+= 1.0.2 =
 * First public release.

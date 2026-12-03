@@ -33,28 +33,51 @@ class KKCE_Settings_Unit_Test extends KKCE_Unit_Test_Case {
 	}
 
 	/**
-	 * A missing or unusable stored option gives the defaults.
-	 *
-	 * @dataProvider unusable_option_provider
-	 *
-	 * @param mixed $stored Stored value.
+	 * An option that is not stored (Settings::get() reads it with an empty array as default) or is empty gives
+	 * the defaults of a new installation.
 	 */
-	public function test_normalize_gives_the_defaults_for_an_unusable_option( $stored ) {
-		$this->assertSame( Settings::defaults(), Settings::normalize( $stored ) );
+	public function test_normalize_gives_the_defaults_for_a_missing_option() {
+		$this->assertSame( Settings::defaults(), Settings::normalize( array() ) );
 	}
 
 	/**
-	 * Data for test_normalize_gives_the_defaults_for_an_unusable_option().
+	 * An option that is stored but is not an array (damaged in the database, or written by other code) gives the
+	 * safe settings, never the permissive defaults: feeds not served, authentication required, no data removal.
+	 *
+	 * @dataProvider damaged_option_provider
+	 *
+	 * @param mixed $stored Stored value.
+	 */
+	public function test_normalize_gives_the_safe_settings_for_a_damaged_option( $stored ) {
+		$this->assertSame(
+			array(
+				'enabled'                => false,
+				'require_auth'           => true,
+				'max_per_page'           => Settings::DEFAULT_MAX_PER_PAGE,
+				'remove_data'            => false,
+				'show_in_index'          => true,
+				'filter_modified_after'  => true,
+				'filter_modified_before' => true,
+				'filter_published_after' => true,
+			),
+			Settings::normalize( $stored )
+		);
+	}
+
+	/**
+	 * Data for test_normalize_gives_the_safe_settings_for_a_damaged_option().
 	 *
 	 * @return array<string, array{0: mixed}>
 	 */
-	public function unusable_option_provider(): array {
+	public function damaged_option_provider(): array {
 		return array(
-			'not stored' => array( false ),
-			'null'       => array( null ),
-			'string'     => array( 'enabled' ),
-			'number'     => array( 5 ),
-			'empty'      => array( array() ),
+			'false'  => array( false ),
+			'null'   => array( null ),
+			'string' => array( 'enabled' ),
+			'empty'  => array( '' ),
+			'number' => array( 5 ),
+			'true'   => array( true ),
+			'object' => array( new stdClass() ),
 		);
 	}
 

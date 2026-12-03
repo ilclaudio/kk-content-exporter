@@ -35,6 +35,49 @@ class KKCE_Mapping_Unit_Test extends KKCE_Unit_Test_Case {
 	}
 
 	/**
+	 * The function reaches every free text of a mapping (values, templates, texts to match, fixed outputs) and
+	 * nothing else: keys, rules, types, sources, operators, confirmations, options, numbers and booleans stay.
+	 */
+	public function test_map_free_texts_changes_only_the_free_texts() {
+		$mapping = array(
+			'version' => 1,
+			'rows'    => array(
+				array( 'key' => 'f', 'kind' => 'field', 'type' => 'string', 'sources' => array( '*' => array( 'core.title' ) ), 'confirmed' => array( 'core.title' ), 'options' => array( 'raw' => true ), 'max_length' => 10 ),
+				array( 'key' => 'v', 'kind' => 'fixed', 'type' => 'auto', 'values' => array( '*' => 'x', 'page' => 3, 'post' => true ) ),
+				array( 'key' => 't', 'kind' => 'template', 'type' => 'html', 'templates' => array( '*' => '<b>{core.title}</b>' ) ),
+				array(
+					'key'     => 'l',
+					'kind'    => 'lookup',
+					'type'    => 'string',
+					'inputs'  => array( '*' => 'core.slug' ),
+					'cases'   => array(
+						array( 'match' => 'a', 'output' => array( 'fixed' => 'b' ) ),
+						array( 'match' => 'c', 'output' => array( 'source' => 'core.title' ) ),
+					),
+					'default' => array( 'fixed' => 'd' ),
+				),
+				array( 'key' => 'c', 'kind' => 'condition', 'type' => 'string', 'inputs' => array( '*' => 'core.slug' ), 'operator' => 'one_of', 'matches' => array( 'm', 'n' ), 'then' => array( 'fixed' => 'y' ), 'else' => array( 'input' => true ) ),
+				array( 'key' => 'e', 'kind' => 'condition', 'type' => 'string', 'inputs' => array( '*' => 'core.slug' ), 'operator' => 'equals', 'matches' => 'z', 'then' => array( 'source' => 'core.title' ) ),
+			),
+		);
+
+		$mapped = Mapping::map_free_texts( $mapping, static fn( string $text ): string => '[' . $text . ']' );
+
+		$expected = $mapping;
+
+		$expected['rows'][1]['values']['*']                 = '[x]';
+		$expected['rows'][2]['templates']['*']              = '[<b>{core.title}</b>]';
+		$expected['rows'][3]['cases'][0]['match']           = '[a]';
+		$expected['rows'][3]['cases'][0]['output']['fixed'] = '[b]';
+		$expected['rows'][3]['cases'][1]['match']           = '[c]';
+		$expected['rows'][3]['default']['fixed']            = '[d]';
+		$expected['rows'][4]['matches']                     = array( '[m]', '[n]' );
+		$expected['rows'][4]['then']['fixed']               = '[y]';
+		$expected['rows'][5]['matches']                     = '[z]';
+		$this->assertSame( $expected, $mapped );
+	}
+
+	/**
 	 * A JSON object is read as an array, without losing anything.
 	 */
 	public function test_decode_reads_a_json_object() {
@@ -46,59 +89,6 @@ class KKCE_Mapping_Unit_Test extends KKCE_Unit_Test_Case {
 		$this->assertSame( 1, $decoded['version'] );
 		$this->assertSame( array( 'core.title' ), $decoded['rows'][0]['sources']['*'] );
 		$this->assertSame( 'caffè "x" \\ /', $decoded['rows'][0]['note'] );
-	}
-
-	/**
-	 * The draft of a refused mapping is the text decoded and encoded again: unfinished rows stay editable
-	 * (an empty object stays `{}`), values are kept, and whitespace or duplicate keys of the submitted text are not.
-	 */
-	public function test_draft_encodes_again_a_mapping_with_unfinished_rows() {
-		$json = '{ "version": 1, "rows": [ {}, { "key": "t", "kind": "template", "template": "<b>{core.title}</b>", "key": "x" } ] }';
-
-		$this->assertSame(
-			'{"version":1,"rows":[{},{"key":"x","kind":"template","template":"<b>{core.title}</b>"}]}',
-			Mapping::draft( $json, static fn( $value ) => json_encode( $value, JSON_UNESCAPED_SLASHES ) )
-		);
-	}
-
-	/**
-	 * A text that does not have the shape of a mapping, or that is too large, gives no draft.
-	 *
-	 * @dataProvider no_draft_provider
-	 *
-	 * @param mixed $value Submitted value.
-	 */
-	public function test_draft_is_empty_without_the_shape_of_a_mapping( $value ) {
-		$this->assertSame( '', Mapping::draft( $value, 'json_encode' ) );
-	}
-
-	/**
-	 * Data for test_draft_is_empty_without_the_shape_of_a_mapping().
-	 *
-	 * @return array<string, array{0: mixed}>
-	 */
-	public function no_draft_provider(): array {
-		return array(
-			'not a string'      => array( array( 'rows' => array() ) ),
-			'empty'             => array( '' ),
-			'damaged'           => array( '{"version":1,"rows":[' ),
-			'invalid UTF-8'     => array( "{\"rows\":[{\"key\":\"\xC3\x28\"}]}" ),
-			'a list'            => array( '[{"key":"t"}]' ),
-			'without rows'      => array( '{"version":1}' ),
-			'rows not a list'   => array( '{"rows":{"0":{"key":"t"}}}' ),
-			'rows as an object' => array( '{"rows":{"a":{}}}' ),
-			'a row not object'  => array( '{"rows":[{"key":"t"},"<script>"]}' ),
-			'too deep'          => array( '{"rows":[{"a":{"b":{"c":{"d":{"e":{"f":{"g":1}}}}}}}]}' ),
-			'too large'         => array( '{"rows":[],"x":"' . str_repeat( 'a', Mapping::MAX_BYTES ) . '"}' ),
-		);
-	}
-
-	/**
-	 * A draft whose encoded form is above the limit, or that cannot be encoded, is not kept.
-	 */
-	public function test_draft_is_empty_when_the_encoded_form_is_not_usable() {
-		$this->assertSame( '', Mapping::draft( '{"rows":[]}', static fn(): bool => false ) );
-		$this->assertSame( '', Mapping::draft( '{"rows":[]}', static fn(): string => str_repeat( 'a', Mapping::MAX_BYTES + 1 ) ) );
 	}
 
 	/**

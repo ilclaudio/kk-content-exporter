@@ -6,7 +6,7 @@
  *     wp eval-file wp-content/plugins/kk-content-exporter/tests/e2e/support/fixtures.php cleanup
  *
  * `create` makes the posts, pages and feed described by the JSON options and prints their IDs as JSON.
- * With `--user=admin`, the same call can set a refused `draft` or the administrator's `locale`.
+ * With `--user=admin`, the same call can set the administrator's `locale`.
  * `cleanup` can restore the previous locale in the same call that deletes the test objects.
  * Every object it creates has a slug that starts with `kkce-e2e-`, and `cleanup` deletes exactly those
  * objects (any status, without the trash), so nothing else of the environment is touched.
@@ -47,7 +47,7 @@ function kkce_e2e_item( $post_type, $slug, array $item ) {
  *
  * @param string $name    Short name of the test (letters, digits, dashes).
  * @param array  $options `post_types` of the feed, `posts` and `pages` (lists of title, excerpt, content, meta),
- *                        `rows` of a mapping to save, optional `draft` (mapping text and errors), and `locale`.
+ *                        `rows` of a mapping to save, and optional `locale`.
  * @return array<string, mixed> IDs of the feed and of the items.
  */
 function kkce_e2e_create( $name, array $options ) {
@@ -92,9 +92,6 @@ function kkce_e2e_create( $name, array $options ) {
 
 	$result['feed'] = $feed;
 	$result['slug'] = $slug;
-	if ( isset( $options['draft'] ) && is_array( $options['draft'] ) ) {
-		set_transient( \KKCE\Admin\Feed_Editor::draft_key( $feed ), $options['draft'], 600 );
-	}
 	if ( isset( $options['locale'] ) && is_string( $options['locale'] ) ) {
 		$user_id = get_current_user_id();
 		$result['previous_locale'] = metadata_exists( 'user', $user_id, 'locale' ) ? get_user_meta( $user_id, 'locale', true ) : null;

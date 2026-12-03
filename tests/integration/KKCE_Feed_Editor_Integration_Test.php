@@ -140,13 +140,13 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Draft of a refused mapping kept for the current user and a feed.
+	 * Errors of a refused mapping kept for the current user and a feed (the refused mapping itself is not kept).
 	 *
 	 * @param int $feed Feed ID.
 	 * @return mixed
 	 */
-	private function draft( int $feed ) {
-		return get_transient( 'kkce_mapping_draft_' . get_current_user_id() . '_' . $feed );
+	private function refused( int $feed ) {
+		return get_transient( 'kkce_mapping_refused_' . get_current_user_id() . '_' . $feed );
 	}
 
 	/**
@@ -1071,7 +1071,7 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A valid mapping is saved in its canonical form, accents included, and leaves no draft.
+	 * A valid mapping is saved in its canonical form, accents included, and leaves no refused errors.
 	 */
 	public function test_a_valid_mapping_is_saved() {
 		$feed = $this->feed();
@@ -1086,13 +1086,13 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 		$this->assertSame( array( 'title', 'site' ), array_column( $mapping['rows'], 'key' ) );
 		$this->assertSame( 'auto', $mapping['rows'][0]['type'], 'Canonical form.' );
 		$this->assertSame( 'Città "A"', $mapping['rows'][1]['values']['*'] );
-		$this->assertFalse( $this->draft( $feed ) );
+		$this->assertFalse( $this->refused( $feed ) );
 		$this->assertTrue( Feed_Meta::sanitize_active( get_post_meta( $feed, '_kkce_active', true ) ) );
 	}
 
 	/**
-	 * A refused mapping keeps the saved one; the refused text and its errors are kept as a draft for the user,
-	 * and the editor reports that the mapping was not saved. The other fields are saved.
+	 * A refused mapping keeps the saved one; only its errors are kept for the user (never the refused text), and
+	 * the editor reports that the mapping was not saved. The other fields are saved.
 	 *
 	 * @dataProvider refused_mapping_provider
 	 *
@@ -1108,13 +1108,11 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 
 		$this->assertSame( array( 'title' ), array_column( Feed_Meta::mapping( $feed )['rows'], 'key' ) );
 		$this->assertSame( 30, Feed_Meta::sanitize_per_page( get_post_meta( $feed, '_kkce_per_page', true ) ) );
-		$draft = $this->draft( $feed );
-		$this->assertIsArray( $draft );
-		// The draft is the text encoded again (the provider builds it with wp_json_encode, so it is the same);
-		// a text that cannot be read or is too large is not kept.
-		$this->assertSame( in_array( $code, array( 'json', 'too_large' ), true ) ? '' : $json, $draft['mapping'] );
-		$this->assertSame( $field, $draft['errors'][0]['field'] );
-		$this->assertSame( $code, $draft['errors'][0]['code'] );
+		$refused = $this->refused( $feed );
+		$this->assertIsArray( $refused );
+		$this->assertSame( $field, $refused[0]['field'] );
+		$this->assertSame( $code, $refused[0]['code'] );
+		$this->assertSame( array( 'row', 'field', 'code' ), array_keys( $refused[0] ), 'Only the error, never the text.' );
 		$this->assertSame( 'not_saved', $this->notices( $feed )['mapping'] );
 	}
 
@@ -1160,31 +1158,165 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The draft of a refused mapping is never the submitted text: it is decoded and encoded again, and a value
-	 * that does not have the shape of a mapping is not kept.
+	 * Nothing of a refused mapping is stored but its errors, reduced to a row number and two keys: a script, an
+	 * unknown setting or a name made to look like markup never reach the database.
 	 */
-	public function test_the_draft_is_sanitized() {
+	public function test_a_refused_mapping_stores_only_its_errors() {
 		$feed = $this->feed();
 
-		$this->submit( $feed, $this->fields( array( 'mapping' => '{ "version" : 1, "rows" : [ { "kind" : "other", "note" : "<script>x</script>" } ] }' ) ) );
-		$this->assertSame( '{"version":1,"rows":[{"kind":"other","note":"<script>x<\/script>"}]}', $this->draft( $feed )['mapping'] );
+		$this->submit(
+			$feed,
+			$this->fields(
+				array(
+					'mapping' => '{ "version" : 1, "rows" : [ { "kind" : "other", "<img src=x onerror=alert(1)>" : "v",'
+						. ' "templates" : { "*" : "<script>alert(1)</script>" } } ] }',
+				)
+			)
+		);
 
-		$this->submit( $feed, $this->fields( array( 'mapping' => '{"version":1,"rows":["<script>x</script>"]}' ) ) );
-		$this->assertSame( '', $this->draft( $feed )['mapping'] );
-		$this->assertNotSame( array(), $this->draft( $feed )['errors'], 'The errors are still shown.' );
+		$refused = $this->refused( $feed );
+		$this->assertIsArray( $refused );
+		$this->assertNotSame( array(), $refused );
+		$stored = (string) wp_json_encode( $refused );
+		$this->assertStringNotContainsString( 'script', $stored );
+		$this->assertStringNotContainsString( 'onerror', $stored );
+		$this->assertStringNotContainsString( '<', $stored );
+		foreach ( $refused as $error ) {
+			$this->assertSame( array( 'row', 'field', 'code' ), array_keys( $error ) );
+			$this->assertIsInt( $error['row'] );
+			$this->assertMatchesRegularExpression( '/\A[a-z0-9_-]*\z/', $error['field'] );
+			$this->assertMatchesRegularExpression( '/\A[a-z0-9_-]+\z/', $error['code'] );
+		}
 	}
 
 	/**
-	 * A later valid save removes the draft of a refused mapping.
+	 * The name of an unexpected setting is typed by the user: it is not kept in the stored errors, so a name such
+	 * as `Key` (which sanitize_key() would turn into the setting `key`) or one made only of punctuation never
+	 * looks like a setting of the format.
 	 */
-	public function test_a_valid_save_removes_the_draft() {
+	public function test_the_name_of_an_unexpected_setting_is_not_kept() {
+		$feed = $this->feed();
+		$row  = array( 'key' => 'k', 'kind' => 'field', 'type' => 'string', 'sources' => array( '*' => array( 'core.title' ) ), 'Key' => 'x', '!!!' => 'y' );
+
+		$this->submit( $feed, $this->fields( array( 'mapping' => $this->mapping_json( array( $row ) ) ) ) );
+
+		$unknown = array_values( array_filter( $this->refused( $feed ), static fn( array $error ): bool => 'unknown_field' === $error['code'] ) );
+		$this->assertCount( 2, $unknown );
+		foreach ( $unknown as $error ) {
+			$this->assertSame( array( 'row' => 0, 'field' => '', 'code' => 'unknown_field' ), $error );
+		}
+	}
+
+	/**
+	 * Removes `unfiltered_html` from every user until the end of the test, as on a site of a network or with
+	 * `DISALLOW_UNFILTERED_HTML`.
+	 */
+	private function without_unfiltered_html(): void {
+		add_filter(
+			'map_meta_cap',
+			static fn( $caps, $cap ) => 'unfiltered_html' === $cap ? array( 'do_not_allow' ) : $caps,
+			10,
+			2
+		);
+	}
+
+	/**
+	 * Free texts of a mapping in use: a template with a script, a fixed value with `&`, a text to match and a
+	 * fixed output of a lookup table.
+	 *
+	 * @return string JSON text.
+	 */
+	private function free_texts_json(): string {
+		return $this->mapping_json(
+			array(
+				array( 'key' => 'html', 'kind' => 'template', 'type' => 'html', 'templates' => array( '*' => '<script>alert(1)</script><b>{core.title}</b>' ) ),
+				array( 'key' => 'fixed', 'kind' => 'fixed', 'type' => 'string', 'values' => array( '*' => 'R&D <img src=x onerror=alert(1)>' ) ),
+				array(
+					'key'    => 'look',
+					'kind'   => 'lookup',
+					'type'   => 'string',
+					'inputs' => array( '*' => 'core.slug' ),
+					'cases'  => array( array( 'match' => '<script>a</script>', 'output' => array( 'fixed' => '<em>b</em><script>c</script>' ) ) ),
+				),
+			)
+		);
+	}
+
+	/**
+	 * An administrator who can post unfiltered HTML (on a single site) saves the free texts of a mapping as they
+	 * are, like the content of a post: nothing is changed.
+	 */
+	public function test_free_texts_are_kept_with_unfiltered_html() {
+		$this->assertTrue( current_user_can( 'unfiltered_html' ) );
+		$feed = $this->feed();
+
+		$this->submit( $feed, $this->fields( array( 'mapping' => $this->free_texts_json() ) ) );
+
+		$rows = Feed_Meta::mapping( $feed )['rows'];
+		$this->assertSame( '<script>alert(1)</script><b>{core.title}</b>', $rows[0]['templates']['*'] );
+		$this->assertSame( 'R&D <img src=x onerror=alert(1)>', $rows[1]['values']['*'] );
+		$this->assertSame( '<script>a</script>', $rows[2]['cases'][0]['match'] );
+	}
+
+	/**
+	 * Without `unfiltered_html` the free texts go through wp_kses_post(), from the editor and from any other
+	 * writer of the meta: scripts and event attributes go, the tags allowed in posts stay.
+	 */
+	public function test_free_texts_are_sanitized_without_unfiltered_html() {
+		$this->without_unfiltered_html();
+		$feed = $this->feed();
+
+		$this->submit( $feed, $this->fields( array( 'mapping' => $this->free_texts_json() ) ) );
+
+		$rows = Feed_Meta::mapping( $feed )['rows'];
+		$this->assertSame( 'alert(1)<b>{core.title}</b>', $rows[0]['templates']['*'] );
+		$this->assertSame( 'R&amp;D <img src="x">', $rows[1]['values']['*'] );
+		$this->assertSame( 'a', $rows[2]['cases'][0]['match'] );
+		$this->assertSame( '<em>b</em>c', $rows[2]['cases'][0]['output']['fixed'] );
+		$this->assertFalse( $this->refused( $feed ) );
+
+		// Written without the editor, the meta is sanitized by its own callback.
+		update_post_meta( $feed, Feed_Meta::META_MAPPING, wp_slash( $this->free_texts_json() ) );
+		$this->assertSame( 'alert(1)<b>{core.title}</b>', Feed_Meta::mapping( $feed )['rows'][0]['templates']['*'] );
+	}
+
+	/**
+	 * A mapping that the sanitizing makes invalid (two lines of a lookup table that become the same) is refused
+	 * with its errors, and the saved mapping stays: it is never lost in silence.
+	 */
+	public function test_a_mapping_made_invalid_by_the_sanitizing_is_refused() {
+		$this->without_unfiltered_html();
+		$feed = $this->feed();
+		$this->submit( $feed, $this->fields() );
+
+		$lookup = array(
+			'key'    => 'look',
+			'kind'   => 'lookup',
+			'type'   => 'string',
+			'inputs' => array( '*' => 'core.slug' ),
+			'cases'  => array(
+				array( 'match' => 'a', 'output' => array( 'fixed' => 'x' ) ),
+				array( 'match' => '<script>a</script>', 'output' => array( 'fixed' => 'y' ) ),
+			),
+		);
+		$this->submit( $feed, $this->fields( array( 'mapping' => $this->mapping_json( array( $lookup ) ) ) ) );
+
+		$this->assertSame( array( 'title' ), array_column( Feed_Meta::mapping( $feed )['rows'], 'key' ) );
+		$this->assertSame( 'duplicate', $this->refused( $feed )[0]['code'] );
+		$this->assertSame( 'not_saved', $this->notices( $feed )['mapping'] );
+	}
+
+	/**
+	 * A later valid save removes the errors of a refused mapping.
+	 */
+	public function test_a_valid_save_removes_the_refused_errors() {
 		$feed = $this->feed();
 		$this->submit( $feed, $this->fields( array( 'mapping' => '[' ) ) );
-		$this->assertIsArray( $this->draft( $feed ) );
+		$this->assertIsArray( $this->refused( $feed ) );
 
 		$this->submit( $feed, $this->fields() );
 
-		$this->assertFalse( $this->draft( $feed ) );
+		$this->assertFalse( $this->refused( $feed ) );
 	}
 
 	/**
@@ -1203,7 +1335,7 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Without the nonce or the capability the mapping is not saved and no draft is kept.
+	 * Without the nonce or the capability the mapping is not saved and no refused errors are kept.
 	 */
 	public function test_the_mapping_needs_the_nonce_and_the_capability() {
 		$feed = $this->feed();
@@ -1213,7 +1345,7 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		$this->submit( $feed, $this->fields() );
 		$this->assertSame( array(), Feed_Meta::mapping( $feed )['rows'] );
-		$this->assertFalse( $this->draft( $feed ) );
+		$this->assertFalse( $this->refused( $feed ) );
 	}
 
 	/**
@@ -1250,8 +1382,7 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 		$this->submit( $feed, $this->fields( array( 'mapping' => (string) json_encode( array( 'version' => 1, 'rows' => $rows ), JSON_UNESCAPED_UNICODE ) ) ) );
 
 		$this->assertSame( array( 'title' ), array_column( Feed_Meta::mapping( $feed )['rows'], 'key' ) );
-		$this->assertSame( 'too_large', $this->draft( $feed )['errors'][0]['code'] );
-		$this->assertSame( '', $this->draft( $feed )['mapping'] );
+		$this->assertSame( 'too_large', $this->refused( $feed )[0]['code'] );
 		$this->assertSame( 'not_saved', $this->notices( $feed )['mapping'] );
 	}
 }

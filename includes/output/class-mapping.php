@@ -7,8 +7,6 @@
 
 namespace KKCE\Output;
 
-use KKCE\Arrays;
-
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -117,38 +115,58 @@ final class Mapping {
 	}
 
 	/**
-	 * Sanitized form of a refused mapping, kept as a draft so that the editor can show its rows again.
+	 * Applies a function to the free texts of a canonical mapping: the texts that the administrator types, as
+	 * opposed to keys, rules, types, sources and options, which the validator checks against closed lists.
 	 *
-	 * A refused mapping cannot go through `Mapping_Validator`, which would drop the unfinished rows the user is
-	 * still editing. The text is decoded and encoded again instead, so only well-formed JSON with the shape of a
-	 * mapping is kept: an object whose `rows` is a list of objects. JSON objects stay objects (`{}` is not turned
-	 * into `[]`), so an unfinished row stays editable. The values are not filtered: a template of type HTML may
-	 * contain tags, and the editor shows every value as text.
+	 * The free texts are the values of a Fixed value row, the templates, the texts to match of a lookup table
+	 * and of a condition, and the fixed text of an output (a line of a lookup table, its default, "then" and
+	 * "else" of a condition). Values that are not strings (numbers, `true`, `false`) are left as they are.
 	 *
-	 * @param mixed    $json   Submitted text.
-	 * @param callable $encode Encoder (`wp_json_encode`), so this class calls no WordPress function.
-	 * @return string The encoded draft, or an empty string when the text is not a readable mapping or is too large.
+	 * @param array<mixed> $mapping Canonical mapping (`Mapping_Validator::parse()`).
+	 * @param callable     $change  Function applied to each free text (`wp_kses_post` in `Feed_Meta`).
+	 * @return array<mixed> The mapping with its free texts changed.
 	 *
-	 * @phpstan-param callable(mixed): (string|false) $encode
+	 * @phpstan-param callable(string): string $change
 	 */
-	public static function draft( $json, callable $encode ): string {
-		if ( ! is_string( $json ) || '' === $json || strlen( $json ) > self::MAX_BYTES ) {
-			return '';
-		}
-
-		$data = json_decode( $json, false, self::MAX_DEPTH );
-		if ( ! $data instanceof \stdClass || ! isset( $data->rows ) || ! is_array( $data->rows ) || ! Arrays::is_list( $data->rows ) ) {
-			return '';
-		}
-		foreach ( $data->rows as $row ) {
-			if ( ! $row instanceof \stdClass ) {
-				return '';
+	public static function map_free_texts( array $mapping, callable $change ): array {
+		$text   = static fn( $value ) => is_string( $value ) ? $change( $value ) : $value;
+		$output = static function ( $value ) use ( $text ) {
+			if ( is_array( $value ) && array_key_exists( 'fixed', $value ) ) {
+				$value['fixed'] = $text( $value['fixed'] );
 			}
+			return $value;
+		};
+
+		foreach ( (array) ( $mapping['rows'] ?? array() ) as $index => $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			foreach ( array( 'values', 'templates' ) as $field ) {
+				if ( isset( $row[ $field ] ) && is_array( $row[ $field ] ) ) {
+					$row[ $field ] = array_map( $text, $row[ $field ] );
+				}
+			}
+			if ( isset( $row['cases'] ) && is_array( $row['cases'] ) ) {
+				foreach ( $row['cases'] as $position => $case ) {
+					if ( is_array( $case ) ) {
+						$case['match']             = $text( $case['match'] ?? '' );
+						$case['output']            = $output( $case['output'] ?? array() );
+						$row['cases'][ $position ] = $case;
+					}
+				}
+			}
+			if ( array_key_exists( 'matches', $row ) ) {
+				$row['matches'] = is_array( $row['matches'] ) ? array_map( $text, $row['matches'] ) : $text( $row['matches'] );
+			}
+			foreach ( array( 'default', 'then', 'else' ) as $field ) {
+				if ( array_key_exists( $field, $row ) ) {
+					$row[ $field ] = $output( $row[ $field ] );
+				}
+			}
+			$mapping['rows'][ $index ] = $row;
 		}
 
-		$draft = $encode( $data );
-
-		return is_string( $draft ) && strlen( $draft ) <= self::MAX_BYTES ? $draft : '';
+		return $mapping;
 	}
 
 	/**

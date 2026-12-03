@@ -17,7 +17,7 @@ importer guidance, see [`Reading a feed`](docs/reading-a-feed.md).
 
 ## Project status
 
-Version 1.0.1 has been submitted to the WordPress.org Plugin Directory and is awaiting review.
+Version 1.0.2 is being prepared for the WordPress.org Plugin Directory review.
 
 ## Requirements
 

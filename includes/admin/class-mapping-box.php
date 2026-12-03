@@ -7,7 +7,6 @@
 
 namespace KKCE\Admin;
 
-use KKCE\Arrays;
 use KKCE\Feed_Meta;
 use KKCE\Feed_Post_Type;
 use KKCE\Output\Mapping;
@@ -119,17 +118,9 @@ final class Mapping_Box {
 			'languageGuide'     => Guide_Page::url( 'overview' ) . '#kkce-guide-multilingual',
 		);
 
-		$draft = self::refused_mapping( $post->ID );
-		if ( null !== $draft ) {
-			$data['draft'] = array(
-				'errors'   => $draft['errors'],
-				'readable' => null !== $draft['mapping'],
-			);
-			// The JSON text, not the decoded array: PHP decodes an empty object `{}` as an empty array, which
-			// would come back to the script as `[]` and make an unfinished row impossible to edit.
-			if ( null !== $draft['mapping'] ) {
-				$data['draft']['mapping'] = $draft['mapping'];
-			}
+		$refused = self::refused_errors( $post->ID );
+		if ( null !== $refused ) {
+			$data['refused'] = array( 'errors' => $refused );
 		}
 		?>
 		<p class="description kkce-box-intro">
@@ -145,29 +136,24 @@ final class Mapping_Box {
 	}
 
 	/**
-	 * Mapping refused by the last save of the current user, read once: the box shows it again with its errors,
-	 * so that the work is not lost (decision of 2026-11-13).
+	 * Errors of the mapping refused by the last save of the current user, read once. The refused mapping itself is
+	 * not kept (WordPress.org review of 2026-12-02): the box shows the saved mapping and lists these errors.
 	 *
 	 * @param int $post_id ID of the feed.
-	 * @return array{mapping: string|null, errors: array<mixed>}|null The JSON text of the mapping (null when it
-	 *         cannot be shown as rows) and its errors; null without a draft.
+	 * @return list<array{row: int, field: string, code: string}>|null The errors; null without a refused mapping,
+	 *         or when the stored value holds no usable error (a damaged value shows no empty notice).
 	 */
-	private static function refused_mapping( int $post_id ): ?array {
-		$key   = Feed_Editor::draft_key( $post_id );
-		$draft = get_transient( $key );
-		if ( ! is_array( $draft ) ) {
+	private static function refused_errors( int $post_id ): ?array {
+		$key    = Feed_Editor::refused_key( $post_id );
+		$stored = get_transient( $key );
+		if ( false === $stored ) {
 			return null;
 		}
 		delete_transient( $key );
 
-		$mapping = Mapping::decode( $draft['mapping'] ?? null );
-		$rows    = $mapping['rows'] ?? null;
-		$usable  = is_array( $rows ) && Arrays::is_list( $rows ) && array() === array_filter( $rows, static fn( $row ): bool => ! is_array( $row ) );
+		$errors = Feed_Editor::refused_errors( $stored );
 
-		return array(
-			'mapping' => $usable ? (string) $draft['mapping'] : null,
-			'errors'  => is_array( $draft['errors'] ?? null ) ? $draft['errors'] : array(),
-		);
+		return array() === $errors ? null : $errors;
 	}
 
 	/**

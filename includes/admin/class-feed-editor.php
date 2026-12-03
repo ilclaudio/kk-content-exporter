@@ -12,7 +12,6 @@ use KKCE\Feed_Meta;
 use KKCE\Feed_Post_Type;
 use KKCE\Feed_Validator;
 use KKCE\Output\Catalog_Validator;
-use KKCE\Output\Mapping;
 use KKCE\Plugin;
 use KKCE\Settings;
 use KKCE\Sources\Catalog_Factory;
@@ -79,9 +78,9 @@ final class Feed_Editor {
 	private const NOTICE_LIFETIME = 60;
 
 	/**
-	 * Seconds a refused mapping is kept for the editor (decision of 2026-11-13: "a few minutes").
+	 * Seconds the errors of a refused mapping are kept for the editor.
 	 */
-	private const DRAFT_LIFETIME = 600;
+	private const REFUSED_LIFETIME = 600;
 
 	/**
 	 * ID of the feed processed by the current request, 0 when none.
@@ -415,16 +414,11 @@ final class Feed_Editor {
 		$mapping = self::$pending_mapping;
 		if ( null !== $mapping && array() === $mapping['errors'] ) {
 			Feed_Meta::save_mapping( $post_id, $mapping['text'] );
-			delete_transient( self::draft_key( $post_id ) );
+			delete_transient( self::refused_key( $post_id ) );
 		} elseif ( null !== $mapping ) {
-			set_transient(
-				self::draft_key( $post_id ),
-				array(
-					'mapping' => $mapping['text'],
-					'errors'  => $mapping['errors'],
-				),
-				self::DRAFT_LIFETIME
-			);
+			// Only the errors, never the refused text (WordPress.org review of 2026-12-02): the saved mapping stays,
+			// and the editor lists what was wrong with the mapping that was sent.
+			set_transient( self::refused_key( $post_id ), self::refused_errors( $mapping['errors'] ), self::REFUSED_LIFETIME );
 		}
 
 		if ( array() === self::$pending_errors ) {
@@ -579,12 +573,14 @@ final class Feed_Editor {
 	 * Mapping sent with the form, checked against the catalog of the post types the feed will have.
 	 *
 	 * The submitted text is never kept as it is. A valid mapping is replaced by its canonical form, built by
-	 * `Catalog_Validator` from the known rules, sources and types. A refused one is replaced by its draft
-	 * (`Mapping::draft()`: decoded and encoded again, only when it has the shape of a mapping), which the editor
-	 * shows again with its errors.
+	 * `Catalog_Validator` from the known rules, sources and types; its free texts are then sanitized as the
+	 * content of a post (`Feed_Meta::sanitize_free_texts()`: `wp_kses_post()` without `unfiltered_html`) and the
+	 * result is checked again, so a mapping that the sanitizing makes invalid is refused with its errors instead
+	 * of being lost. Of a refused one only its errors are kept.
 	 *
 	 * @param string[] $post_types Post types of the feed after this save.
 	 * @return array{text: string, errors: list<array{row: int, field: string, code: string}>, rows: int}|null
+	 *         `text` is the canonical form of a valid mapping, empty for a refused one.
 	 *         Null when the form has no mapping field (the editor works without JavaScript).
 	 *
 	 * @phpstan-param list<string> $post_types
@@ -596,15 +592,19 @@ final class Feed_Editor {
 			return null;
 		}
 
-		// A JSON document cannot go through a text sanitizer (tags and backslashes are part of it): it is decoded
-		// and sanitized by encoding again what was read, below.
+		// A JSON document cannot go through a text sanitizer as a whole (it would break its syntax): the validator
+		// decodes it and rebuilds a valid mapping from the known rules, sources and types, whose free texts are
+		// sanitized below; a refused one is dropped.
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-		$raw    = wp_unslash( $_POST[ self::FIELD ]['mapping'] );
-		$result = Catalog_Validator::validate_text( $raw, Catalog_Factory::for_post_types( $post_types ), 'wp_json_encode' );
+		$raw     = wp_unslash( $_POST[ self::FIELD ]['mapping'] );
+		$catalog = Catalog_Factory::for_post_types( $post_types );
+		$result  = Catalog_Validator::validate_text( $raw, $catalog, 'wp_json_encode' );
+		if ( null !== $result['mapping'] && ! current_user_can( 'unfiltered_html' ) ) {
+			$result = Catalog_Validator::validate_text( wp_json_encode( Feed_Meta::sanitize_free_texts( $result['mapping'] ) ), $catalog, 'wp_json_encode' );
+		}
 
-		if ( null === $result['mapping'] ) {
-			$text = Mapping::draft( $raw, 'wp_json_encode' );
-		} else {
+		$text = '';
+		if ( null !== $result['mapping'] ) {
 			$canonical = wp_json_encode( $result['mapping'] );
 			$text      = is_string( $canonical ) ? $canonical : '';
 		}
@@ -617,13 +617,37 @@ final class Feed_Editor {
 	}
 
 	/**
-	 * Key of the draft of a refused mapping, for the current user and a feed.
+	 * Key of the errors of a refused mapping, for the current user and a feed.
 	 *
 	 * @param int $post_id ID of the feed.
 	 * @return string
 	 */
-	public static function draft_key( int $post_id ): string {
-		return 'kkce_mapping_draft_' . get_current_user_id() . '_' . $post_id;
+	public static function refused_key( int $post_id ): string {
+		return 'kkce_mapping_refused_' . get_current_user_id() . '_' . $post_id;
+	}
+
+	/**
+	 * Errors of a refused mapping as they are stored and shown: a row number, and a field and a code reduced to
+	 * keys. The validator writes them, but the field of an unexpected setting (`unknown_field`) is the name that
+	 * was sent: it is not kept at all, so nothing typed by the user is stored and a sanitized name can never look
+	 * like a setting of the format (`Key` would become `key`).
+	 *
+	 * @param mixed $errors Errors of the validator, or the stored value.
+	 * @return list<array{row: int, field: string, code: string}>
+	 */
+	public static function refused_errors( $errors ): array {
+		$clean = array();
+		foreach ( is_array( $errors ) ? $errors : array() as $error ) {
+			if ( is_array( $error ) ) {
+				$code    = sanitize_key( (string) ( $error['code'] ?? '' ) );
+				$clean[] = array(
+					'row'   => (int) ( $error['row'] ?? -1 ),
+					'field' => 'unknown_field' === $code ? '' : sanitize_key( (string) ( $error['field'] ?? '' ) ),
+					'code'  => $code,
+				);
+			}
+		}
+		return $clean;
 	}
 
 	/**

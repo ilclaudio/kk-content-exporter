@@ -44,12 +44,12 @@ function lastJson( output ) {
  * Creates the data of a test: a feed and published items, all with the `kkce-e2e-` prefix.
  *
  * @param {string} name    Short name of the test (letters, digits, dashes).
- * @param {Object} options Feed and items, optional `draft` (mapping text and errors) and administrator `locale`.
+ * @param {Object} options Feed and items, and optional administrator `locale`.
  * @return {{feed: number, slug: string, posts: number[], pages: number[], previous_locale?: string|null}} IDs and, when changed, the previous locale.
  */
 function createFixtures( name, options = {} ) {
 	const args = [ 'eval-file', FIXTURES, 'create', name, JSON.stringify( options ) ];
-	if ( options.draft || Object.prototype.hasOwnProperty.call( options, 'locale' ) ) {
+	if ( Object.prototype.hasOwnProperty.call( options, 'locale' ) ) {
 		args.unshift( '--user=admin' );
 	}
 	return lastJson( wp( args ) );

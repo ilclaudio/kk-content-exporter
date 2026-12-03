@@ -195,41 +195,56 @@ class KKCE_Mapping_Box_Integration_Test extends WP_UnitTestCase {
 		$html = $this->box( $this->feed() );
 
 		$this->assertStringNotContainsString( 'kkce-mapping-unsaved', $html );
-		$this->assertArrayNotHasKey( 'draft', $this->data( $html ), 'No draft without a refused save.' );
+		$this->assertArrayNotHasKey( 'refused', $this->data( $html ), 'No errors without a refused save.' );
 	}
 
 	/**
-	 * A refused mapping kept by the last save is shown instead of the saved one, with its errors, once.
+	 * A stored value without any usable error (damaged, or written by other code) gives no refused notice, and is
+	 * deleted like the others.
+	 *
+	 * @dataProvider unusable_refused_value_provider
+	 *
+	 * @param mixed $stored Stored value.
 	 */
-	public function test_the_box_shows_the_refused_mapping_once() {
+	public function test_no_notice_for_refused_errors_that_cannot_be_used( $stored ) {
+		$feed = $this->feed( array( 'post' ), array( array( 'key' => 'saved', 'kind' => 'fixed', 'values' => array( '*' => 'x' ) ) ) );
+		set_transient( Feed_Editor::refused_key( $feed ), $stored, 600 );
+
+		$this->assertArrayNotHasKey( 'refused', $this->data( $this->box( $feed ) ) );
+		$this->assertFalse( get_transient( Feed_Editor::refused_key( $feed ) ) );
+	}
+
+	/**
+	 * Data for test_no_notice_for_refused_errors_that_cannot_be_used().
+	 *
+	 * @return array<string, array{0: mixed}>
+	 */
+	public function unusable_refused_value_provider(): array {
+		return array(
+			'text'          => array( 'damaged' ),
+			'empty list'    => array( array() ),
+			'no error item' => array( array( 'x', 5, null ) ),
+		);
+	}
+
+	/**
+	 * After a refused save the box shows the saved mapping and gives the errors of the refused one, once; the
+	 * stored errors are given back reduced to a row number and two keys.
+	 */
+	public function test_the_box_gives_the_errors_of_a_refused_mapping_once() {
 		$feed  = $this->feed( array( 'post' ), array( array( 'key' => 'saved', 'kind' => 'fixed', 'values' => array( '*' => 'x' ) ) ) );
-		// An unfinished Fixed value is sent with an empty map: the text keeps it as an object.
-		$text  = '{"version":1,"rows":[{"key":"refused","kind":"fixed","type":"string","values":{}}]}';
 		$error = array( 'row' => 0, 'field' => 'values', 'code' => 'empty' );
-		set_transient( Feed_Editor::draft_key( $feed ), array( 'mapping' => $text, 'errors' => array( $error ) ), 600 );
+		set_transient( Feed_Editor::refused_key( $feed ), array( $error, array( 'row' => '2', 'field' => '<b>Bad</b>', 'code' => 'unknown_field', 'mapping' => '{}' ), 'x' ), 600 );
 
 		$data = $this->data( $this->box( $feed ) );
 
-		$this->assertSame( array( 'saved' ), array_column( $data['mapping']['rows'], 'key' ), 'The saved mapping stays in the data.' );
-		$this->assertSame( array( 'errors' => array( $error ), 'readable' => true, 'mapping' => $text ), $data['draft'], 'The draft is given as its JSON text.' );
-		$this->assertFalse( get_transient( Feed_Editor::draft_key( $feed ) ), 'Shown once.' );
-		$this->assertSame( array( 'saved' ), array_column( $this->data( $this->box( $feed ) )['mapping']['rows'], 'key' ) );
-	}
-
-	/**
-	 * A refused text that cannot be read as a mapping leaves the saved mapping in the box, with the errors.
-	 */
-	public function test_an_unreadable_refused_mapping_keeps_the_saved_one() {
-		$feed  = $this->feed( array( 'post' ), array( array( 'key' => 'saved', 'kind' => 'fixed', 'values' => array( '*' => 'x' ) ) ) );
-		$error = array( 'row' => -1, 'field' => '', 'code' => 'json' );
-		foreach ( array( '[', '{"version":1,"rows":{"a":1}}', '{"version":1,"rows":[5]}' ) as $text ) {
-			set_transient( Feed_Editor::draft_key( $feed ), array( 'mapping' => $text, 'errors' => array( $error ) ), 600 );
-
-			$data = $this->data( $this->box( $feed ) );
-
-			$this->assertSame( array( 'saved' ), array_column( $data['mapping']['rows'], 'key' ), $text );
-			$this->assertSame( array( 'errors' => array( $error ), 'readable' => false ), $data['draft'], $text );
-		}
+		$this->assertSame( array( 'saved' ), array_column( $data['mapping']['rows'], 'key' ), 'The saved mapping is shown.' );
+		$this->assertSame(
+			array( 'errors' => array( $error, array( 'row' => 2, 'field' => '', 'code' => 'unknown_field' ) ) ),
+			$data['refused']
+		);
+		$this->assertFalse( get_transient( Feed_Editor::refused_key( $feed ) ), 'Shown once.' );
+		$this->assertArrayNotHasKey( 'refused', $this->data( $this->box( $feed ) ) );
 	}
 
 	/**

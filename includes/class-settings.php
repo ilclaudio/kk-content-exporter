@@ -69,6 +69,10 @@ final class Settings {
 	/**
 	 * Turns the stored option into complete, valid settings.
 	 *
+	 * An option that is not stored arrives as an empty array (`get()` reads it with that default) and gives the
+	 * defaults of a new installation. An option that is stored but is not an array is damaged (or written by
+	 * other code): it gives the safe value of every switch, so the feeds are not served and need authentication.
+	 *
 	 * @param mixed $stored Value of the option.
 	 * @return array{enabled: bool, require_auth: bool, max_per_page: int, remove_data: bool, show_in_index: bool, filter_modified_after: bool, filter_modified_before: bool, filter_published_after: bool}
 	 */
@@ -76,7 +80,7 @@ final class Settings {
 		$values = self::defaults();
 
 		if ( ! is_array( $stored ) ) {
-			return $values;
+			return array_merge( $values, self::SWITCHES );
 		}
 
 		foreach ( self::SWITCHES as $key => $safe ) {

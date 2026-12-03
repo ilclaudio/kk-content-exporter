@@ -362,6 +362,31 @@ class KKCE_Feed_Routes_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A settings option stored damaged (not an array) never opens the feeds: the endpoints stay off and every feed
+	 * would need authentication, while a missing option gives the defaults of a new installation.
+	 */
+	public function test_a_damaged_settings_option_keeps_the_feeds_closed() {
+		$this->feed( 'news' );
+		$damaged = static fn() => 'damaged';
+		add_filter( 'pre_option_' . Settings::OPTION, $damaged );
+		try {
+			$this->assertFalse( Settings::get()['enabled'] );
+			$this->assertTrue( Settings::get()['require_auth'] );
+			$this->start_server();
+
+			$response = $this->get( 'news' );
+
+			$this->assertSame( 404, $response->get_status() );
+			$this->assertSame( 'rest_no_route', $response->as_error()->get_error_code() );
+		} finally {
+			remove_filter( 'pre_option_' . Settings::OPTION, $damaged );
+		}
+
+		delete_option( Settings::OPTION );
+		$this->assertSame( Settings::defaults(), Settings::get(), 'A missing option gives the defaults.' );
+	}
+
+	/**
 	 * A published, enabled, public feed gives its published items without a password, in the fixed container.
 	 */
 	public function test_a_public_feed_gives_its_published_items() {
