@@ -65,7 +65,16 @@ WordPress.org Plugin Directory guidelines and the project conventions below.
 ## WordPress Security Checklist
 - **Input**: `wp_unslash()` then sanitize every `$_GET`, `$_POST`, `$_REQUEST`, `$_COOKIE`, `$_SERVER`
   value (`sanitize_text_field()`, `sanitize_key()`, `absint()`, `esc_url_raw()`, ...). Validate against
-  allow-lists where possible (post types, mapping types, JSON key pattern).
+  allow-lists where possible (post types, mapping types, JSON key pattern). A value that is not exactly an
+  allowed one is refused, never repaired (`sanitize_key()` would turn `PUBLIC` into `public`).
+- **Structured input** (the JSON of a mapping; WordPress.org reviews of 2026-11-28 and 2026-12-02): never store the
+  submitted text. A valid mapping is rebuilt by the validator from closed lists (rules, types, sources, options);
+  its free texts (values, templates, texts to match, fixed outputs) go through `wp_kses_post()` when the user
+  cannot post unfiltered HTML (`Feed_Meta::sanitize_free_texts()`, as WordPress does for post content), and the
+  result is validated again. A refused mapping is not stored at all: only its errors, reduced to a row number and
+  two keys, without the names the user typed.
+- **Stored options**: a stored value that is damaged goes to the safe side (feeds not served, authentication
+  required, no data removal), never back to the permissive defaults of a new installation.
 - **Output**: escape late and by context (`esc_html()`, `esc_attr()`, `esc_url()`, `wp_kses_post()`,
   `wp_json_encode()`); i18n with escaping helpers (`esc_html__()`, `esc_attr_e()`, ...).
 - **Authorization**: `current_user_can()` before every privileged operation; admin screens and saves

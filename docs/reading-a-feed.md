@@ -58,6 +58,9 @@ the settings of the plugin. Otherwise the answer is `404`.
 - The type of each value (text, HTML, number, true or false, date, URL, list) is chosen by the administrator in the
   row; a value that cannot be converted to it is `null`. With **Automatic**, the default, the type follows the field
   read, and a key has the same JSON type in every item of the feed.
+- A value of type HTML is HTML written on the site: the content of a post as WordPress renders it, or a template
+  of the administrator. A program that shows it in a page must treat it as untrusted and sanitize it for its own
+  context, as for any HTML received from another system.
 
 The plugin exports only published content without a password, and only the fields of the mapping: never drafts,
 private content, unmapped custom fields, or the e-mail address or login name of an author.
