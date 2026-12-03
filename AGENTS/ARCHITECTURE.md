@@ -351,9 +351,10 @@ in a comment (`KKCE_CI_Workflow_Unit_Test`): to update one, read the commit of t
 `.github/dependabot.yml` schedules monthly GitHub Actions, Composer and npm updates to `dev`, capped
 at three open PRs per ecosystem, with minor/patch groups for Composer/npm and separate major updates.
 Maintainers review and merge the PRs. Scheduled updates require this configuration on the default branch.
-The npm tools are development-only; targeted overrides for rimraf, Express and isomorphic-git replace
-vulnerable transitive pins. Reassess and remove each override when upstream dependencies include the
-fix; run npm audit, integration and E2E whenever changing these tools.
+The npm tools are development-only; targeted overrides for rimraf, Express, cross-spawn, ws and
+isomorphic-git replace vulnerable transitive pins. The security updates of 2026-12-03 pin cross-spawn
+7.1.0, ws 8.23.0 and isomorphic-git 1.38.8 while keeping wp-env 12.2.0. Reassess and remove each override
+when upstream dependencies include the fix; run npm audit, integration and E2E whenever changing these tools.
 
 
 ## References

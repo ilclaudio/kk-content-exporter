@@ -351,6 +351,12 @@ final class Feed_Editor {
 			'per_page'   => isset( $_POST[ self::FIELD ]['per_page'] ) ? sanitize_text_field( wp_unslash( $_POST[ self::FIELD ]['per_page'] ) ) : '',
 		);
 
+		// The mapping is a JSON document: a text sanitizer would break its syntax. submitted_mapping() decodes it and
+		// rebuilds a valid mapping from the known rules, sources and types, sanitizes its free texts, and drops a
+		// refused one. Without the field (the editor works without JavaScript) the saved mapping is not touched.
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON document, validated and rebuilt by Catalog_Validator; free texts go through wp_kses_post().
+		$raw_mapping = isset( $_POST[ self::FIELD ]['mapping'] ) ? wp_unslash( $_POST[ self::FIELD ]['mapping'] ) : null;
+
 		$current = self::current_values( $post_id );
 		$result  = Feed_Form::process(
 			$input,
@@ -362,7 +368,7 @@ final class Feed_Editor {
 			)
 		);
 
-		$mapping = self::submitted_mapping( $result['values']['post_types'] );
+		$mapping = self::submitted_mapping( $raw_mapping, $result['values']['post_types'] );
 		$rows    = null !== $mapping && array() === $mapping['errors'] ? $mapping['rows'] : count( Feed_Meta::mapping( $post_id )['rows'] );
 		$result  = Feed_Form::require_rows( $result, $rows > 0 );
 		if ( null !== $mapping && array() !== $mapping['errors'] ) {
@@ -578,6 +584,9 @@ final class Feed_Editor {
 	 * result is checked again, so a mapping that the sanitizing makes invalid is refused with its errors instead
 	 * of being lost. Of a refused one only its errors are kept.
 	 *
+	 * The text is read by `filter_post_data()`, the only caller, after the nonce and the capability are checked.
+	 *
+	 * @param mixed    $raw        Unslashed value of the mapping field, null when the form has no mapping field.
 	 * @param string[] $post_types Post types of the feed after this save.
 	 * @return array{text: string, errors: list<array{row: int, field: string, code: string}>, rows: int}|null
 	 *         `text` is the canonical form of a valid mapping, empty for a refused one.
@@ -585,18 +594,11 @@ final class Feed_Editor {
 	 *
 	 * @phpstan-param list<string> $post_types
 	 */
-	private static function submitted_mapping( array $post_types ): ?array {
-		// Nonce and capability are checked by filter_post_data(), the only caller.
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing
-		if ( ! isset( $_POST[ self::FIELD ]['mapping'] ) ) {
+	private static function submitted_mapping( $raw, array $post_types ): ?array {
+		if ( null === $raw ) {
 			return null;
 		}
 
-		// A JSON document cannot go through a text sanitizer as a whole (it would break its syntax): the validator
-		// decodes it and rebuilds a valid mapping from the known rules, sources and types, whose free texts are
-		// sanitized below; a refused one is dropped.
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-		$raw     = wp_unslash( $_POST[ self::FIELD ]['mapping'] );
 		$catalog = Catalog_Factory::for_post_types( $post_types );
 		$result  = Catalog_Validator::validate_text( $raw, $catalog, 'wp_json_encode' );
 		if ( null !== $result['mapping'] && ! current_user_can( 'unfiltered_html' ) ) {

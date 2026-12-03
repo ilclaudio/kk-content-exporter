@@ -89,7 +89,7 @@ final class Guide_Page {
 		}
 
 		// Read-only choice of the tab to show, compared with a fixed list: no state changes, so no nonce.
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only navigation between the tabs, compared with a fixed list.
 		$requested = isset( $_GET['tab'] ) && is_string( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
 		$current   = Guide_Tabs::choose( $requested );
 		$labels    = self::labels();

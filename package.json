@@ -25,6 +25,8 @@
 		"@wordpress/env": "12.2.0"
 	},
 	"overrides": {
+		"cross-spawn": "7.1.0",
+		"ws": "8.23.0",
 		"@wordpress/env": {
 			"rimraf": "6.1.4"
 		},
@@ -32,7 +34,7 @@
 			"express": "4.22.3"
 		},
 		"@wp-playground/storage": {
-			"isomorphic-git": "1.38.6"
+			"isomorphic-git": "1.38.8"
 		}
 	}
 }

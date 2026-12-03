@@ -106,6 +106,12 @@ Dependabot checks GitHub Actions, Composer and npm monthly, opens at most three 
 and targets `dev`. Composer/npm minor and patch updates are grouped; major updates stay separate.
 The configuration must be present on the default branch for scheduled updates to become active.
 
+The npm overrides keep vulnerable transitive dependencies on patched versions without changing the
+selected wp-env release. In particular, cross-spawn 7.1.0, ws 8.23.0 and isomorphic-git 1.38.8 address
+the dependency audit findings of 2026-12-03. Recheck the overrides when updating their parent packages;
+run `npm audit --audit-level=high`, integration and E2E after changing the test tools. Avoid an automatic
+`npm audit fix --force` downgrade of wp-env solely to satisfy the audit.
+
 ## What the commit checks
 
 With the hooks active (`composer run hooks:install`) the `pre-commit` hook also scans the staged changes
