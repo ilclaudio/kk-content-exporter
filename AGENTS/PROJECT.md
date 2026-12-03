@@ -98,8 +98,8 @@ rows), the taxonomies, the guide page, the protection of feed slugs, the documen
 feeds and the code clean-ups. The guide for the developers of an importer is `docs/reading-a-feed.md` (repository
 only, not in the package). Status: 1.0.0 (2026-11-27) and 1.0.1 (2026-11-28) were submitted to WordPress.org and
 reviewed, not published; 1.0.2 (2026-12-03) answers the second review (refused mappings not stored, free texts of a
-mapping sanitized, damaged settings on the safe side) and is the version to submit. Next: approval and publication
-through SVN, then the 1.1.0 roadmap.
+mapping sanitized, damaged settings on the safe side) and was submitted on 2026-12-03, awaiting review. Next: approval
+and publication through SVN; the 1.1.0 roadmap starts only after the publication.
 
 
 ## REST API interoperability requirement
