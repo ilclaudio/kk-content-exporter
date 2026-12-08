@@ -43,8 +43,8 @@ AGENTS/CODE_REVIEW_PROGRESS.md
 .claude
 .codex
 .codex-tmp
-review-output-chatgpt.txt
-review-output-claude.txt
+/review-output-chatgpt.txt
+/review-output-claude.txt
 
 # Editors and operating systems
 .vscode/*
