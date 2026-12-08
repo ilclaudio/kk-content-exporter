@@ -245,6 +245,7 @@ the operator uses.
 | **B** | `/issues` | `AGENTS/ISSUES_TODO.md` — category × severity table and where to start | "Check if there are issues to fix", "Where do I start with the issues?", "I want a tabular issue summary" |
 | **C** | `/issues-triage` | `AGENTS/ISSUES_TODO.md` — interactive triage and fixes, one issue at a time | "Let's triage the issues one by one", "Dequeue the issues" |
 | **D** | `/kkce-review [scope]` | Structured code review driven by `AGENTS/CODE_REVIEW.md`, run unattended from start to end (resumable); findings go to `AGENTS/ISSUES_TODO.md`, a concise report ends the run | "Start the code review", "Resume the code review", "Code review status", "Run a full review of file/folder X" |
+| **E** | `/audit-data` | Pre-release audit of all plugin input/output data flows, with field-level contracts, evidence and coverage gaps; run before every release and every WordPress.org submission/resubmission; every item to correct is filed as a `CRITICAL` issue in `AGENTS/ISSUES_TODO.md` and listed on screen at the end | "Audit all input and output data before the release", "Check sanitization, validation and escaping everywhere" |
 
 **When the operator's request matches a row of this table, or concerns opening, triaging or closing an
 issue, read `AGENTS/TRIGGERS.md` before acting**: it holds the detailed workflow of each trigger, the
@@ -340,7 +341,14 @@ Before marking work complete:
 - Run the matching test suites: unit always; integration when WordPress behavior is touched; end-to-end
   when the admin screens or their JavaScript change. State which suites did not run and why.
 - For `Bug` and `Security` fixes, the regression test exists and passes.
-- Re-check changed code for sanitization, escaping, capabilities, nonces and what is exported.
+- Every added or changed read of external data or write to the outside meets *Sanitize early, escape
+  late, always validate* in `AGENTS/CODING_STANDARDS.md`, field by field, with its hostile-input tests;
+  the work summary states, for each such datum, how it is validated, sanitized and escaped. Re-check
+  changed code also for capabilities, nonces and what is exported.
+- For a release or a WordPress.org submission/resubmission, the complete Trigger E audit
+  (`/audit-data`) has a clean verdict (see *When the audit is required* in `AGENTS/TRIGGERS.md`). After a
+  security review finding, inspect the same failure class across sibling fields and paths before
+  resubmission.
 - With `WP_DEBUG` enabled, the plugin activates and runs on the Local site without notices or warnings
   when the change affects runtime behavior.
 - Update issue tracking and the documentation listed above.

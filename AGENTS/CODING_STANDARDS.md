@@ -63,6 +63,49 @@ WordPress.org Plugin Directory guidelines and the project conventions below.
 
 
 ## WordPress Security Checklist
+
+### Sanitize early, escape late, always validate (mandatory on every change)
+*Adopted on 2026-12-08 after the third WordPress.org review. The rest of this subsection is
+project-independent and can be copied as it is into any WordPress plugin (see the portable texts of
+Trigger E in `AGENTS/TRIGGERS.md`).*
+
+These rules apply **every time code is written or changed** that adds or modifies a read of external data
+or a write to the outside, not only before a release. Code that breaks them is not finished.
+
+- **External data read**: `$_GET`, `$_POST`, `$_REQUEST`, `$_FILES`, `$_COOKIE`, `$_SERVER`, `php://input`,
+  REST parameters and bodies, AJAX, decoded JSON and every field inside it, imported files, options, post/user
+  meta, transients, database rows, hook arguments, data of optional plugins and browser input in JavaScript.
+- **Write to the outside**: database, options, meta, transients, HTML text, attributes, URLs, textareas,
+  JavaScript and DOM, JSON responses, headers, redirects, SQL, file paths and logs.
+
+For every datum, and for every field, key, list element and option of structured data (never the
+container only), the change answers the three questions in code:
+
+1. **VALIDATE** (always, no matter what): exact type, allowed values (allow-list for closed sets),
+   format and limits. A value that is not exactly an allowed one, a wrong type (a string for a boolean,
+   an object for a list) or an unknown name is refused, never repaired or carried forward. An
+   `is_scalar()` check, a cast, `absint()` or `sanitize_key()` is not a validation of the submitted value.
+2. **SANITIZE** (as early as possible): free text is cleaned on input with the function of its context
+   (`sanitize_text_field()`, `sanitize_textarea_field()`, `sanitize_key()`, `sanitize_email()`,
+   `esc_url_raw()`, `absint()`, `wp_kses_post()`, ...) and validated again when sanitizing can change it.
+   A value that strict validation reduces to a closed set (for example `true`/`false`) needs no further
+   sanitizing; a JSON document is decoded and sanitized field by field, never as one text.
+3. **ESCAPE** (as late as possible): every output is escaped at the point of output, by its context
+   (`esc_html()`, `esc_attr()`, `esc_url()`, `esc_textarea()`, `wp_kses_post()`, `wp_json_encode()`,
+   `textContent` in JavaScript), translated strings included (`esc_html__()`, `esc_attr_e()`, ...).
+
+In the same change: a unit or integration test for every new or changed field that sends hostile values
+(HTML/script, wrong type, unknown name, empty, too long) and expects refusal or sanitization, plus a valid
+value that must survive. A comment or docblock that says a value "is already checked" is verified against
+the code, never trusted. References: https://developer.wordpress.org/apis/security/sanitizing/,
+https://developer.wordpress.org/apis/security/validating/, https://developer.wordpress.org/apis/security/escaping/.
+
+### Detailed rules
+- **Data-flow evidence**: validate every nested field and option against its exact type and allowed
+  values; scalar checks and safe container shapes do not validate their contents. Verify comments
+  claiming closed-list validation against the implementation. Record unverified flows instead of
+  inferring safety from passing tools. Before a release, the complete audit of Trigger E
+  (`/audit-data`, `AGENTS/TRIGGERS.md`) checks every flow.
 - **Input**: `wp_unslash()` then sanitize every `$_GET`, `$_POST`, `$_REQUEST`, `$_COOKIE`, `$_SERVER`
   value (`sanitize_text_field()`, `sanitize_key()`, `absint()`, `esc_url_raw()`, ...). Validate against
   allow-lists where possible (post types, mapping types, JSON key pattern). A value that is not exactly an
@@ -245,6 +288,7 @@ Never state that something was verified when the check did not run. The canonica
 | New or changed strings | Review of the strings | English source, literal text domain, `translators:` comments; translated on translate.wordpress.org (`AGENTS/I18N.md`) |
 | Runtime behavior | Activate/use the plugin on http://kkce.local with `WP_DEBUG` | No notices, warnings or deprecations in `wp-content/debug.log` |
 | Before a release | Plugin Check, `composer audit` | See *WordPress.org Plugin Directory Rules* |
+| Before every release and every WordPress.org submission/resubmission | Complete Trigger E (`/audit-data`) | Independent data-flow review, per-field test evidence and explicit coverage gaps; include in pre-submission evidence |
 
 ### PHPStan quality gate
 Level 8 on every first-party PHP file (`phpstan.neon.dist`; `KKCE_PHPStan_Config_Unit_Test` fails when

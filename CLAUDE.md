@@ -17,7 +17,7 @@ order, and what to report to the operator. Run it once per session, unless the o
   the message (`AGENTS/GIT_WORKFLOW.md`).
 - **Skills:** use the official WordPress skills listed in `AGENTS/AI_BEHAVIOR.md` (*Official WordPress
   Skills*) through the Skill tool, and say which ones are not loaded.
-- **Slash aliases of the triggers** (`/issues`, `/issues-triage`, `/audit-endpoint`, `/kkce-review`) are
+- **Slash aliases of the triggers** (`/issues`, `/issues-triage`, `/audit-endpoint`, `/kkce-review`, `/audit-data`) are
   conversational shortcuts defined in `AGENTS/AI_BEHAVIOR.md`, not installed commands. Do not confuse
   `/kkce-review` with the built-in `/code-review` skill, which reviews a diff.
 - **Memory:** the project rules are in `AGENTS/`, not in session memory. Do not save in memory what these

@@ -77,7 +77,8 @@ order:
   rules, verification matrix.
 - `GIT_WORKFLOW.md`: branches, commits, version alignment, release package; read during bootstrap and
   applied only when the task includes VCS work.
-- `TRIGGERS.md`: detailed workflows of the triggers A-D, shared issue rules, Issue Management; read only
+- `TRIGGERS.md`: detailed workflows of the triggers A-E (including the input/output audit and portable
+  prompt of Trigger E), shared issue rules, Issue Management; read only
   when a request matches a trigger or concerns an issue.
 - `CODE_REVIEW.md`: review method, evidence, coverage and project plan; read only by Trigger D.
 - `I18N.md`: where translations come from (translate.wordpress.org, no bundled files) and JavaScript translations;
