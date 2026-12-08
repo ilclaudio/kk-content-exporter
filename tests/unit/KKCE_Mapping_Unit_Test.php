@@ -6,6 +6,7 @@
  */
 
 use KKCE\Output\Mapping;
+use KKCE\Output\Mapping_Validator;
 
 /**
  * Reading of the mapping JSON and the key proposed for a source.
@@ -57,7 +58,7 @@ class KKCE_Mapping_Unit_Test extends KKCE_Unit_Test_Case {
 					'default' => array( 'fixed' => 'd' ),
 				),
 				array( 'key' => 'c', 'kind' => 'condition', 'type' => 'string', 'inputs' => array( '*' => 'core.slug' ), 'operator' => 'one_of', 'matches' => array( 'm', 'n' ), 'then' => array( 'fixed' => 'y' ), 'else' => array( 'input' => true ) ),
-				array( 'key' => 'e', 'kind' => 'condition', 'type' => 'string', 'inputs' => array( '*' => 'core.slug' ), 'operator' => 'equals', 'matches' => 'z', 'then' => array( 'source' => 'core.title' ) ),
+				array( 'key' => 'e', 'kind' => 'condition', 'type' => 'string', 'inputs' => array( '*' => 'core.slug' ), 'operator' => 'equals', 'matches' => 'z', 'then' => array( 'source' => 'core.title' ), 'else' => array( 'fixed' => 'otherwise' ) ),
 			),
 		);
 
@@ -74,6 +75,7 @@ class KKCE_Mapping_Unit_Test extends KKCE_Unit_Test_Case {
 		$expected['rows'][4]['matches']                     = array( '[m]', '[n]' );
 		$expected['rows'][4]['then']['fixed']               = '[y]';
 		$expected['rows'][5]['matches']                     = '[z]';
+		$expected['rows'][5]['else']['fixed']               = '[otherwise]';
 		$this->assertSame( $expected, $mapped );
 	}
 
@@ -89,6 +91,64 @@ class KKCE_Mapping_Unit_Test extends KKCE_Unit_Test_Case {
 		$this->assertSame( 1, $decoded['version'] );
 		$this->assertSame( array( 'core.title' ), $decoded['rows'][0]['sources']['*'] );
 		$this->assertSame( 'caffè "x" \\ /', $decoded['rows'][0]['note'] );
+	}
+
+	/**
+	 * Encoding and parsing a complete mapping preserves nested values and their exact scalar types.
+	 */
+	public function test_all_rule_fields_survive_a_json_round_trip() {
+		$mapping = array(
+			'version' => 1,
+			'rows'    => array(
+				array(
+					'key'        => 'field',
+					'kind'       => 'field',
+					'type'       => 'string',
+					'sources'    => array( '*' => array( 'core.content', 'core.title' ), 'page' => array( 'core.title' ) ),
+					'confirmed'  => array( 'core.content' ),
+					'options'    => array( 'raw' => false, 'shortcodes' => true ),
+					'max_length' => 12,
+				),
+				array(
+					'key'    => 'fixed',
+					'kind'   => 'fixed',
+					'type'   => 'auto',
+					'values' => array( '*' => false, 'page' => 0, 'event' => 1.5, 'post' => 'caffè "x" a/b c\\d' ),
+				),
+				array(
+					'key'       => 'template',
+					'kind'      => 'template',
+					'type'      => 'html',
+					'templates' => array( '*' => '<b>{core.title}</b>', 'page' => '{core.title|"n.d."}' ),
+					'confirmed' => array( 'core.title' ),
+				),
+				array(
+					'key'       => 'lookup',
+					'kind'      => 'lookup',
+					'type'      => 'string',
+					'inputs'    => array( '*' => 'core.type', 'page' => 'core.title' ),
+					'cases'     => array(
+						array( 'match' => 'post', 'output' => array( 'source' => 'core.title' ) ),
+						array( 'match' => 'page', 'output' => array( 'fixed' => '' ) ),
+					),
+					'default'   => array( 'input' => true ),
+					'confirmed' => array( 'core.type' ),
+				),
+				array(
+					'key'       => 'condition',
+					'kind'      => 'condition',
+					'type'      => 'boolean',
+					'inputs'    => array( '*' => 'meta.status' ),
+					'operator'  => 'equals',
+					'matches'   => array( 'a' ),
+					'then'      => array( 'fixed' => true ),
+					'else'      => array( 'source' => 'meta.fallback' ),
+					'confirmed' => array( 'meta.fallback' ),
+				),
+			),
+		);
+
+		$this->assertSame( $mapping, Mapping_Validator::parse( (string) json_encode( $mapping ) ) );
 	}
 
 	/**
@@ -121,7 +181,43 @@ class KKCE_Mapping_Unit_Test extends KKCE_Unit_Test_Case {
 			'integer'      => array( 1 ),
 			'too large'    => array( '{"version":1,"rows":[],"x":"' . str_repeat( 'a', Mapping::MAX_BYTES ) . '"}' ),
 			'too deep'     => array( str_repeat( '[', 20 ) . str_repeat( ']', 20 ) ),
+			'invalid UTF-8' => array( '{"version":1,"rows":[],"x":"' . "\xC3" . '"}' ),
+			'lone surrogate' => array( '{"version":1,"rows":[],"x":"\ud800"}' ),
 		);
+	}
+
+	/**
+	 * The byte limit includes the original JSON whitespace, with exactly the limit still accepted.
+	 */
+	public function test_decode_enforces_the_exact_byte_limit() {
+		$json     = '{"version":1,"rows":[]}';
+		$at_limit = $json . str_repeat( ' ', Mapping::MAX_BYTES - strlen( $json ) );
+
+		$this->assertSame( Mapping::blank(), Mapping::decode( $at_limit ) );
+		$this->assertNull( Mapping::decode( $at_limit . ' ' ) );
+	}
+
+	/**
+	 * A property written twice in the same JSON object is read once, with its last value, as the editor
+	 * reads it (`JSON.parse`); the canonical form keeps only that value.
+	 */
+	public function test_a_property_written_twice_keeps_its_last_value() {
+		$row  = '{"key":"first","kind":"fixed","type":"string","values":{"*":"a"},"key":"second","values":{"*":"b"}}';
+		$json = '{"version":1,"rows":[],"rows":[' . $row . ']}';
+
+		$decoded = Mapping::decode( $json );
+		$this->assertIsArray( $decoded );
+		$this->assertCount( 1, $decoded['rows'] );
+
+		$parsed = Mapping_Validator::parse( $json );
+		$this->assertSame(
+			array(
+				'version' => 1,
+				'rows'    => array( array( 'key' => 'second', 'kind' => 'fixed', 'type' => 'string', 'values' => array( '*' => 'b' ) ) ),
+			),
+			$parsed
+		);
+		$this->assertSame( 1, substr_count( (string) json_encode( $parsed ), '"values"' ) );
 	}
 
 	/**

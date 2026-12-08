@@ -65,7 +65,7 @@ class KKCE_Feed_Meta_Integration_Test extends WP_UnitTestCase {
 		update_post_meta( $feed, '_kkce_active', 'yes please' );
 		update_post_meta( $feed, '_kkce_per_page', '-3' );
 
-		$this->assertSame( 'bpageb', get_post_meta( $feed, '_kkce_post_type', true ) );
+		$this->assertSame( '', get_post_meta( $feed, '_kkce_post_type', true ), 'A post type that is not exactly a key is dropped, not repaired.' );
 		$this->assertSame( 'authenticated', get_post_meta( $feed, '_kkce_access', true ), 'An unknown access fails closed.' );
 		$this->assertSame( '', get_post_meta( $feed, '_kkce_active', true ) );
 		$this->assertFalse( Feed_Meta::sanitize_active( get_post_meta( $feed, '_kkce_active', true ) ) );
@@ -82,8 +82,8 @@ class KKCE_Feed_Meta_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Every row of the source post types is sanitized on its own, and the reader gives a clean list
-	 * without empty values or duplicates.
+	 * Every row of the source post types is checked on its own (a value that is not exactly a post type key is
+	 * stored empty, never repaired), and the reader gives a clean list without empty values or duplicates.
 	 */
 	public function test_post_type_rows_are_sanitized_and_read_as_a_list() {
 		$feed = self::factory()->post->create( array( 'post_type' => 'kkce_feed' ) );
@@ -91,10 +91,11 @@ class KKCE_Feed_Meta_Integration_Test extends WP_UnitTestCase {
 		add_post_meta( $feed, '_kkce_post_type', 'Page' );
 		add_post_meta( $feed, '_kkce_post_type', '<b>post</b>' );
 		add_post_meta( $feed, '_kkce_post_type', 'page' );
+		add_post_meta( $feed, '_kkce_post_type', 'page' );
 		add_post_meta( $feed, '_kkce_post_type', '' );
 
-		$this->assertSame( array( 'page', 'bpostb', 'page', '' ), get_post_meta( $feed, '_kkce_post_type', false ) );
-		$this->assertSame( array( 'page', 'bpostb' ), Feed_Meta::post_types( $feed ) );
+		$this->assertSame( array( '', '', 'page', 'page', '' ), get_post_meta( $feed, '_kkce_post_type', false ) );
+		$this->assertSame( array( 'page' ), Feed_Meta::post_types( $feed ) );
 	}
 
 	/**
@@ -173,7 +174,7 @@ class KKCE_Feed_Meta_Integration_Test extends WP_UnitTestCase {
 						'kind'    => 'field',
 						'type'    => 'datetime',
 						'sources' => array( 'event' => array( 'meta.when' ), '*' => array( 'core.title' ) ),
-						'options' => array( 'date_format' => 'd/m/Y' ),
+						'options' => array( 'raw' => true ),
 					),
 					array(
 						'key'    => 'note',
@@ -192,7 +193,7 @@ class KKCE_Feed_Meta_Integration_Test extends WP_UnitTestCase {
 		$this->assertSame( $text, $mapping['rows'][1]['values']['*'] );
 		$this->assertSame( array( 'event' => array( 'meta.when' ), '*' => array( 'core.title' ) ), $mapping['rows'][0]['sources'] );
 		$this->assertArrayNotHasKey( 'missing', $mapping['rows'][0], 'Rows have no missing-value policy.' );
-		$this->assertSame( array( 'date_format' => 'd/m/Y' ), $mapping['rows'][0]['options'] );
+		$this->assertSame( array( 'raw' => true ), $mapping['rows'][0]['options'] );
 		$stored = get_post_meta( $feed, '_kkce_mapping', true );
 		$this->assertSame( $stored, Feed_Meta::sanitize_mapping( $stored ), 'The stored text is the canonical JSON.' );
 		$this->assertMatchesRegularExpression( '/\A[\x20-\x7e]+\z/', $stored, 'The stored text is ASCII only.' );

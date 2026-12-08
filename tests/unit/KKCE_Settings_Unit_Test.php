@@ -273,18 +273,66 @@ class KKCE_Settings_Unit_Test extends KKCE_Unit_Test_Case {
 		foreach ( array( 'text', null, 5 ) as $input ) {
 			$result = Settings::process( $input, $this->previous() );
 			$this->assertSame( $this->previous(), $result['values'] );
-			$this->assertSame( array(), $result['errors'] );
+			$this->assertSame( array( 'form' => 'not_allowed' ), $result['errors'], 'A form that is not a list of settings is refused and reported.' );
 		}
 	}
 
 	/**
-	 * A checkbox is on only for the exact value "1".
+	 * A switch is on for "1" (the value of the box; `true` and `1` for code that calls update_option()), off when
+	 * it is not sent or sent as an off value (`false`, `0`, "0", ""), with no error.
 	 */
-	public function test_process_turns_a_checkbox_on_only_for_one() {
-		$result = Settings::process( array( 'enabled' => 'on', 'require_auth' => 'yes', 'remove_data' => '1' ), $this->previous() );
+	public function test_process_accepts_the_values_of_a_switch() {
+		foreach ( array( '1', 1, true ) as $on ) {
+			$result = Settings::process( array( 'require_auth' => $on ), $this->previous() );
+			$this->assertTrue( $result['values']['require_auth'], var_export( $on, true ) );
+			$this->assertSame( array(), $result['errors'], var_export( $on, true ) );
+		}
 
-		$this->assertFalse( $result['values']['enabled'] );
-		$this->assertFalse( $result['values']['require_auth'] );
-		$this->assertTrue( $result['values']['remove_data'] );
+		foreach ( array( false, 0, '0', '' ) as $off ) {
+			$result = Settings::process( array( 'enabled' => $off ), $this->previous() );
+			$this->assertFalse( $result['values']['enabled'], var_export( $off, true ) );
+			$this->assertSame( array(), $result['errors'], var_export( $off, true ) );
+		}
+
+		$result = Settings::process( array(), $this->previous() );
+		$this->assertFalse( $result['values']['enabled'], 'A box that is not sent is off.' );
+	}
+
+	/**
+	 * A switch sent with any other value is refused, never read as on or off: the previous value stays and the
+	 * error is reported. Authentication required stays required.
+	 *
+	 * @dataProvider invalid_switch_provider
+	 *
+	 * @param mixed $value Submitted value.
+	 */
+	public function test_process_refuses_a_switch_with_another_value( $value ) {
+		$previous = array( 'require_auth' => true ) + $this->previous();
+
+		$result = Settings::process( array( 'require_auth' => $value, 'enabled' => $value, 'remove_data' => '1' ), $previous );
+
+		$this->assertTrue( $result['values']['require_auth'], 'Authentication stays required.' );
+		$this->assertTrue( $result['values']['enabled'], 'The previous value is kept.' );
+		$this->assertTrue( $result['values']['remove_data'], 'The valid values are still saved.' );
+		$this->assertSame( array( 'enabled' => 'not_allowed', 'require_auth' => 'not_allowed' ), $result['errors'] );
+	}
+
+	/**
+	 * Values that are not those of a switch.
+	 *
+	 * @return array<string, array{0: mixed}>
+	 */
+	public function invalid_switch_provider(): array {
+		return array(
+			'on'           => array( 'on' ),
+			'yes'          => array( 'yes' ),
+			'text true'    => array( 'true' ),
+			'two'          => array( '2' ),
+			'number two'   => array( 2 ),
+			'space and 1'  => array( ' 1' ),
+			'1 with a tag' => array( '1<b>' ),
+			'list'         => array( array( '1' ) ),
+			'null'         => array( null ),
+		);
 	}
 }

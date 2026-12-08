@@ -700,4 +700,112 @@ class KKCE_Admin_Routes_Integration_Test extends WP_UnitTestCase {
 		$this->assertSame( 400, $response->get_status() );
 		$this->assertSame( 'kkce_no_post_types', $response->get_data()['code'] );
 	}
+
+	/**
+	 * Distinct well-formed post type names, the first one is `post`.
+	 *
+	 * @param int $count Number of names.
+	 * @return list<string>
+	 */
+	private function post_type_names( int $count ): array {
+		$names = array( 'post' );
+		for ( $i = 1; $i < $count; $i++ ) {
+			$names[] = 'type_' . $i;
+		}
+
+		return $names;
+	}
+
+	/**
+	 * The catalog accepts up to 100 post types and refuses one more; the names that are not selectable are
+	 * given back as unavailable.
+	 */
+	public function test_catalog_post_types_at_the_limit() {
+		wp_set_current_user( self::$admin );
+
+		$response = $this->catalog( array( 'post_types' => $this->post_type_names( 100 ) ) );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( array( 'post' ), $response->get_data()['post_types'] );
+		$this->assertCount( 99, $response->get_data()['unavailable'] );
+
+		$this->assertSame( 400, $this->catalog( array( 'post_types' => $this->post_type_names( 101 ) ) )->get_status() );
+	}
+
+	/**
+	 * A post type name is refused when it is followed by a line break, or when it is not a string.
+	 *
+	 * @dataProvider hostile_post_type_provider
+	 *
+	 * @param mixed $post_type Hostile value.
+	 */
+	public function test_hostile_post_type_values_are_refused( $post_type ) {
+		wp_set_current_user( self::$admin );
+		$mapping = $this->id_and_title();
+
+		$responses = array(
+			'catalog'            => $this->catalog( array( 'post_types' => array( $post_type ) ) ),
+			'items'              => $this->items( array( 'post_type' => $post_type ) ),
+			'preview post_type'  => $this->preview( array( 'mapping' => $mapping, 'post_types' => array( 'post' ), 'post_type' => $post_type ) ),
+			'preview post_types' => $this->preview( array( 'mapping' => $mapping, 'post_types' => array( $post_type ) ) ),
+		);
+
+		$codes = array_map( static fn( WP_REST_Response $response ) => $response->get_data()['code'] ?? '', $responses );
+		$this->assertSame( array_fill_keys( array_keys( $responses ), 'rest_invalid_param' ), $codes );
+	}
+
+	/**
+	 * Post type values that must not pass the pattern.
+	 *
+	 * @return array<string, array{0: mixed}>
+	 */
+	public static function hostile_post_type_provider(): array {
+		return array(
+			'line break after the name' => array( "post\n" ),
+			'line break before'         => array( "\npost" ),
+			'array'                     => array( array( 'post' ) ),
+			'markup'                    => array( '<b>post</b>' ),
+		);
+	}
+
+	/**
+	 * The catalog accepts up to 100 meta keys of up to 191 characters, and refuses more keys, a longer key or
+	 * a key that is not a string.
+	 */
+	public function test_catalog_meta_keys_at_the_limits() {
+		wp_set_current_user( self::$admin );
+		$keys = array();
+		for ( $i = 0; $i < 100; $i++ ) {
+			$keys[] = 'key_' . $i;
+		}
+		$longest = str_repeat( 'k', 191 );
+
+		$this->assertSame( 200, $this->catalog( array( 'post_types' => array( 'post' ), 'meta_keys' => $keys ) )->get_status() );
+		$response = $this->catalog( array( 'post_types' => array( 'post' ), 'meta_keys' => array( $longest ) ) );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertContains( 'meta.' . $longest, array_column( $response->get_data()['sources'], 'id' ) );
+		$this->assertSame( array(), $response->get_data()['refused_meta_keys'] );
+
+		$keys[] = 'key_100';
+		$this->assertSame( 400, $this->catalog( array( 'post_types' => array( 'post' ), 'meta_keys' => $keys ) )->get_status(), 'too many keys' );
+		$this->assertSame( 400, $this->catalog( array( 'post_types' => array( 'post' ), 'meta_keys' => array( $longest . 'k' ) ) )->get_status(), 'too long' );
+		$this->assertSame( 400, $this->catalog( array( 'post_types' => array( 'post' ), 'meta_keys' => array( array( 'nested' ) ) ) )->get_status(), 'not a string' );
+	}
+
+	/**
+	 * A meta key with markup or a line break is not a source: it is given back as refused, as plain data.
+	 */
+	public function test_catalog_refuses_meta_keys_with_markup_or_line_breaks() {
+		wp_set_current_user( self::$admin );
+		$hostile = array( '<script>alert(1)</script>', "place\n", '<img src=x onerror=alert(1)>' );
+
+		$response = $this->catalog( array( 'post_types' => array( 'post' ), 'meta_keys' => $hostile ) );
+		$data     = $response->get_data();
+		$ids      = array_column( $data['sources'], 'id' );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( $hostile, $data['refused_meta_keys'] );
+		foreach ( $hostile as $key ) {
+			$this->assertNotContains( 'meta.' . $key, $ids, $key );
+		}
+	}
 }

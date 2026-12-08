@@ -368,6 +368,22 @@ class KKCE_Feed_Form_Unit_Test extends KKCE_Unit_Test_Case {
 	}
 
 	/**
+	 * A status sent with a value that is not exactly the one of the box (null from the editor) is refused, never
+	 * read as on or off: the current status is kept and the error is `not_allowed`.
+	 */
+	public function test_an_invalid_status_keeps_the_current_one() {
+		$current = $this->context()['current'];
+
+		$result = Feed_Form::process( $this->input( array( 'active' => null ) ), $this->context( array( 'current' => array( 'active' => true ) + $current ) ) );
+		$this->assertTrue( $result['values']['active'], 'An enabled feed stays enabled.' );
+		$this->assertSame( 'not_allowed', $result['errors']['active'] );
+
+		$result = Feed_Form::process( $this->input( array( 'active' => null ) ), $this->context() );
+		$this->assertFalse( $result['values']['active'], 'A disabled feed stays disabled.' );
+		$this->assertSame( 'not_allowed', $result['errors']['active'] );
+	}
+
+	/**
 	 * When the new slug is refused and the current one is used by another feed (for example after a
 	 * restore from the trash), the feed cannot be active.
 	 */

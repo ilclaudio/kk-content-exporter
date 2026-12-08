@@ -99,8 +99,9 @@ final class Settings {
 	/**
 	 * Processes the submitted settings form.
 	 *
-	 * The input is read as a complete form: a checkbox that is not sent is off. A maximum that is not
-	 * valid keeps the previous one and is reported; the other values are still saved.
+	 * The input is read as a complete form: a checkbox that is not sent is off. A switch sent with another value
+	 * than one of a switch, or a maximum that is not valid, keeps the previous value and is reported; the other
+	 * values are still saved. Input that is not an array changes nothing and is reported.
 	 *
 	 * @param mixed                $input    Submitted values.
 	 * @param array<string, mixed> $previous Settings in force before the save.
@@ -116,12 +117,25 @@ final class Settings {
 		if ( ! is_array( $input ) ) {
 			return array(
 				'values' => $values,
-				'errors' => $errors,
+				'errors' => array( 'form' => Feed_Validator::ERROR_NOT_ALLOWED ),
 			);
 		}
 
+		// A box that is not sent is off. A box that is sent must have a value of a switch: anything else is refused,
+		// never read as on or off, so the previous value stays (an authentication requirement is never turned off
+		// by a wrong value).
 		foreach ( array_keys( self::SWITCHES ) as $key ) {
-			$values[ $key ] = isset( $input[ $key ] ) && self::is_checked( $input[ $key ] );
+			if ( ! array_key_exists( $key, $input ) ) {
+				$values[ $key ] = false;
+				continue;
+			}
+
+			$switch = self::switch_value( $input[ $key ] );
+			if ( null === $switch ) {
+				$errors[ $key ] = Feed_Validator::ERROR_NOT_ALLOWED;
+			} else {
+				$values[ $key ] = $switch;
+			}
 		}
 
 		if ( array_key_exists( 'max_per_page', $input ) ) {
@@ -188,20 +202,21 @@ final class Settings {
 	 * @return bool
 	 */
 	private static function read_switch( $value, bool $safe ): bool {
-		if ( self::is_checked( $value ) ) {
-			return true;
-		}
-
-		return in_array( $value, array( false, 0, '0', '' ), true ) ? false : $safe;
+		return self::switch_value( $value ) ?? $safe;
 	}
 
 	/**
-	 * Whether a value stands for a checked box: `true`, `1` or `'1'`.
+	 * The value of a switch: on for `true`, `1` or `'1'` (the value of the box), off for `false`, `0`, `'0'` or `''`,
+	 * null for anything else (refused when saving, the safe value when reading).
 	 *
 	 * @param mixed $value Value.
-	 * @return bool
+	 * @return bool|null
 	 */
-	private static function is_checked( $value ): bool {
-		return true === $value || 1 === $value || '1' === $value;
+	private static function switch_value( $value ): ?bool {
+		if ( in_array( $value, array( true, 1, '1' ), true ) ) {
+			return true;
+		}
+
+		return in_array( $value, array( false, 0, '0', '' ), true ) ? false : null;
 	}
 }

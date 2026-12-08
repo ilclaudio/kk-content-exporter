@@ -17,8 +17,8 @@ defined( 'ABSPATH' ) || exit;
  * string) when the value is acceptable. The messages for the administrator are written by the
  * editor, which is the only place that shows them.
  *
- * `Feed_Post_Type` sanitizes values on write (it normalizes, never refuses); this class decides
- * whether a value may be saved at all.
+ * The meta sanitizers of `Feed_Meta` keep the stored values on the safe side; this class decides
+ * whether a submitted value may be saved at all.
  */
 final class Feed_Validator {
 
@@ -71,6 +71,12 @@ final class Feed_Validator {
 	 * Error: the value is not in the list of allowed values.
 	 */
 	public const ERROR_NOT_ALLOWED = 'not_allowed';
+
+	/**
+	 * Form of a post type key, as WordPress allows it (at most 20 lowercase letters, digits, `_` and `-`), as a PHP
+	 * pattern (`\z`, so a final newline is not accepted). Whether the post type can be selected is checked apart.
+	 */
+	public const POST_TYPE_PATTERN = '/\A[a-z0-9_-]{1,20}\z/';
 
 	/**
 	 * Maximum length of a slug.

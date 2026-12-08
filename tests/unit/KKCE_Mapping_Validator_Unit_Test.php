@@ -154,6 +154,7 @@ class KKCE_Mapping_Validator_Unit_Test extends KKCE_Unit_Test_Case {
 			'zero'          => array( array( 'version' => 0, 'rows' => array() ) ),
 			'text'          => array( array( 'version' => '1', 'rows' => array() ) ),
 			'float'         => array( array( 'version' => 1.0, 'rows' => array() ) ),
+			'null'          => array( array( 'version' => null, 'rows' => array() ) ),
 			'empty object'  => array( array() ),
 		);
 	}
@@ -374,6 +375,7 @@ class KKCE_Mapping_Validator_Unit_Test extends KKCE_Unit_Test_Case {
 
 		$this->assertSame( array(), $this->errors( $this->mapping( array( $this->field_row( array( 'sources' => array( '*' => $chain ) ) ) ) ) ) );
 		$this->assertSame( array(), $this->errors( $this->mapping( array( $this->field_row( array( 'sources' => array( '*' => array_fill( 0, 10, 'core.title' ) ) ) ) ) ) ) );
+		$this->assertSame( array(), $this->errors( $this->mapping( array( $this->field_row( array( 'sources' => array( '*' => array( 'meta.' . str_repeat( 'a', 191 ) ) ) ) ) ) ) ) );
 	}
 
 	/**
@@ -408,20 +410,29 @@ class KKCE_Mapping_Validator_Unit_Test extends KKCE_Unit_Test_Case {
 	}
 
 	/**
-	 * The options of a `field` row: a small map of plain flags and settings; a `fixed` row has none.
+	 * The options of a `field` row are a closed map: only the names of `Mapping::OPTIONS`, each exactly true or
+	 * false. Any other name (also turned off) or value is refused, never repaired; a `fixed` row has none.
 	 */
 	public function test_options() {
 		$this->assertSame( array(), $this->errors( $this->mapping( array( $this->field_row( array( 'options' => array() ) ) ) ) ), 'An empty object is fine.' );
-		$this->assertSame( array(), $this->errors( $this->mapping( array( $this->field_row( array( 'options' => array( 'shortcodes' => true, 'date_format' => 'Y-m-d', 'limit' => 3 ) ) ) ) ) ) );
+		$this->assertSame( array(), $this->errors( $this->mapping( array( $this->field_row( array( 'options' => array( 'shortcodes' => true, 'raw' => false ) ) ) ) ) ) );
 
 		$cases = array(
-			'not an array'   => array( 'x', 'format' ),
-			'bad name'       => array( array( 'Bad Name' => true ), 'format' ),
-			'list'           => array( array( true ), 'format' ),
-			'nested'         => array( array( 'a' => array( 1 ) ), 'format' ),
-			'null value'     => array( array( 'a' => null ), 'format' ),
-			'text too long'  => array( array( 'a' => str_repeat( 'x', 101 ) ), 'too_long' ),
-			'too many'       => array( array_combine( array_map( static fn( $i ) => 'o' . $i, range( 1, 11 ) ), array_fill( 0, 11, true ) ), 'too_many' ),
+			'not an array'           => array( 'x', 'format' ),
+			'list'                   => array( array( true ), 'format' ),
+			'unknown name'           => array( array( 'date_format' => 'Y-m-d' ), 'unknown' ),
+			'unknown name, off'      => array( array( 'note' => false ), 'unknown' ),
+			'unknown name, empty'    => array( array( 'note' => '' ), 'unknown' ),
+			'unknown name with HTML' => array( array( 'note' => '<img src=x onerror=alert(1)>' ), 'unknown' ),
+			'name not exact'         => array( array( 'Raw' => true ), 'unknown' ),
+			'text value'             => array( array( 'raw' => 'yes' ), 'format' ),
+			'text one'               => array( array( 'raw' => '1' ), 'format' ),
+			'number one'             => array( array( 'raw' => 1 ), 'format' ),
+			'number zero'            => array( array( 'shortcodes' => 0 ), 'format' ),
+			'empty text'             => array( array( 'shortcodes' => '' ), 'format' ),
+			'null value'             => array( array( 'raw' => null ), 'format' ),
+			'nested'                 => array( array( 'raw' => array( true ) ), 'format' ),
+			'HTML value'             => array( array( 'raw' => '<img src=x onerror=alert(1)>' ), 'format' ),
 		);
 		foreach ( $cases as $label => $case ) {
 			$this->assertSame(
@@ -772,7 +783,6 @@ class KKCE_Mapping_Validator_Unit_Test extends KKCE_Unit_Test_Case {
 		$this->assertSame( array(), $this->errors( $this->mapping( array( $this->fixed_row( array( 'values' => array( '*' => $at_limit ) ) ) ) ) ), 'Fixed value.' );
 		$this->assertSame( array(), $this->errors( $this->mapping( array( $this->lookup_row( array( 'cases' => array( array( 'match' => $at_limit, 'output' => $fixed ) ) ) ) ) ) ), 'Table line.' );
 		$this->assertSame( array(), $this->errors( $this->mapping( array( $this->condition_row( array( 'matches' => array( $at_limit ) ) ) ) ) ), 'Compared text.' );
-		$this->assertSame( array(), $this->errors( $this->mapping( array( $this->field_row( array( 'options' => array( 'format' => str_repeat( 'è', 100 ) ) ) ) ) ) ), 'Option.' );
 		$this->assertSame( array( '0:values:too_long' ), $this->errors( $this->mapping( array( $this->fixed_row( array( 'values' => array( '*' => $over ) ) ) ) ) ) );
 		$this->assertSame( array( '0:matches:too_long' ), $this->errors( $this->mapping( array( $this->condition_row( array( 'matches' => array( $over ) ) ) ) ) ) );
 	}
@@ -868,6 +878,7 @@ class KKCE_Mapping_Validator_Unit_Test extends KKCE_Unit_Test_Case {
 
 		$defaults = array(
 			array( 'fixed' => 'Other' ),
+			array( 'fixed' => '' ),
 			array( 'fixed' => 0 ),
 			array( 'fixed' => false ),
 			array( 'source' => 'core.title' ),
@@ -914,6 +925,7 @@ class KKCE_Mapping_Validator_Unit_Test extends KKCE_Unit_Test_Case {
 			'map'                => array( array( 'a' => array( 'match' => 'a', 'output' => $fixed ) ), 'format' ),
 			'not an object'      => array( array( 'a' ), 'format' ),
 			'missing output'     => array( array( array( 'match' => 'a' ) ), 'format' ),
+			'missing match'      => array( array( array( 'output' => $fixed ) ), 'format' ),
 			'other field'        => array( array( array( 'match' => 'a', 'output' => $fixed, 'note' => 'n' ) ), 'format' ),
 			'match not a text'   => array( array( array( 'match' => 1, 'output' => $fixed ) ), 'format' ),
 			'empty match'        => array( array( array( 'match' => '', 'output' => $fixed ) ), 'empty' ),
@@ -924,6 +936,7 @@ class KKCE_Mapping_Validator_Unit_Test extends KKCE_Unit_Test_Case {
 			'two outputs'        => array( array( array( 'match' => 'a', 'output' => array( 'fixed' => 'x', 'source' => 'core.title' ) ) ), 'format' ),
 			'input as output'    => array( array( array( 'match' => 'a', 'output' => array( 'input' => true ) ) ), 'format' ),
 			'fixed not scalar'   => array( array( array( 'match' => 'a', 'output' => array( 'fixed' => array( 'x' ) ) ) ), 'format' ),
+			'fixed null'         => array( array( array( 'match' => 'a', 'output' => array( 'fixed' => null ) ) ), 'format' ),
 			'fixed too long'     => array( array( array( 'match' => 'a', 'output' => array( 'fixed' => str_repeat( 'a', 1001 ) ) ) ), 'too_long' ),
 			'bad source'         => array( array( array( 'match' => 'a', 'output' => array( 'source' => 'title' ) ) ), 'format' ),
 			'unknown group'      => array( array( array( 'match' => 'a', 'output' => array( 'source' => 'other.title' ) ) ), 'unknown' ),
@@ -947,8 +960,11 @@ class KKCE_Mapping_Validator_Unit_Test extends KKCE_Unit_Test_Case {
 	public function test_lookup_default_is_well_formed() {
 		$cases = array(
 			'not an object' => array( 'x', 'format' ),
+			'explicit null' => array( null, 'format' ),
 			'empty'         => array( array(), 'format' ),
 			'input false'   => array( array( 'input' => false ), 'format' ),
+			'input number'  => array( array( 'input' => 1 ), 'format' ),
+			'input text'    => array( array( 'input' => 'true' ), 'format' ),
 			'null'          => array( array( 'null' => true ), 'format' ),
 			'bad source'    => array( array( 'source' => 'title' ), 'format' ),
 		);
@@ -1090,6 +1106,8 @@ class KKCE_Mapping_Validator_Unit_Test extends KKCE_Unit_Test_Case {
 		unset( $row['operator'] );
 		$this->assertSame( array( '0:operator:required' ), $this->errors( $this->mapping( array( $row ) ) ) );
 		$this->assertSame( array( '0:operator:unknown' ), $this->errors( $this->mapping( array( $this->condition_row( array( 'operator' => 'starts_with' ) ) ) ) ) );
+		$this->assertSame( array( '0:operator:unknown' ), $this->errors( $this->mapping( array( $this->condition_row( array( 'operator' => null ) ) ) ) ) );
+		$this->assertSame( array( '0:matches:format' ), $this->errors( $this->mapping( array( $this->condition_row( array( 'matches' => null ) ) ) ) ) );
 
 		$cases = array(
 			'texts for empty'         => array( 'empty', array( 'a' ), 'not_allowed' ),
@@ -1118,6 +1136,8 @@ class KKCE_Mapping_Validator_Unit_Test extends KKCE_Unit_Test_Case {
 			$many[] = 'v' . $i;
 		}
 		$this->assertSame( array( '0:matches:too_many' ), $this->errors( $this->mapping( array( $this->condition_row( array( 'operator' => 'one_of', 'matches' => $many ) ) ) ) ) );
+		array_pop( $many );
+		$this->assertSame( array(), $this->errors( $this->mapping( array( $this->condition_row( array( 'operator' => 'one_of', 'matches' => $many ) ) ) ) ) );
 	}
 
 	/**
@@ -1125,7 +1145,7 @@ class KKCE_Mapping_Validator_Unit_Test extends KKCE_Unit_Test_Case {
 	 */
 	public function test_condition_outputs_are_well_formed() {
 		foreach ( array( 'then', 'else' ) as $field ) {
-			foreach ( array( 'x', array(), array( 'input' => false ), array( 'source' => 'title' ), array( 'fixed' => 'a', 'input' => true ) ) as $output ) {
+			foreach ( array( 'x', null, array(), array( 'input' => false ), array( 'source' => 'title' ), array( 'fixed' => 'a', 'input' => true ) ) as $output ) {
 				$this->assertSame( array( '0:' . $field . ':format' ), $this->errors( $this->mapping( array( $this->condition_row( array( $field => $output ) ) ) ) ), $field . ' ' . json_encode( $output ) );
 			}
 		}

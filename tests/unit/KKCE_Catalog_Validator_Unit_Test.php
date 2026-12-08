@@ -196,14 +196,20 @@ class KKCE_Catalog_Validator_Unit_Test extends KKCE_Unit_Test_Case {
 	}
 
 	/**
-	 * The options of a row are not checked when some of its sources belong to a post type that the feed no
-	 * longer reads (those entries are kept and not checked); an option set to an empty value is off.
+	 * An entry for a post type that the feed no longer reads is kept and not checked against the catalog, but
+	 * the names and values of the options are still a closed map: an unknown name or a value that is not true or
+	 * false is refused there too. Only false turns an option off.
 	 */
 	public function test_options_of_unchecked_entries_and_options_turned_off() {
-		$this->assertSame( array(), $this->errors( array( $this->row( 'field', array( 'sources' => array( '*' => array( 'core.title' ), 'page' => array( 'meta.gone' ) ), 'options' => array( 'decimals' => true ) ) ) ) ) );
+		$unchecked = array( '*' => array( 'core.title' ), 'page' => array( 'meta.gone' ) );
+		$this->assertSame( array( '0:options:unknown' ), $this->errors( array( $this->row( 'field', array( 'sources' => $unchecked, 'options' => array( 'decimals' => true ) ) ) ) ) );
+		$this->assertSame( array( '0:options:unknown' ), $this->errors( array( $this->row( 'field', array( 'sources' => $unchecked, 'options' => array( 'note' => '<img src=x onerror=alert(1)>' ) ) ) ) ) );
+		$this->assertSame( array( '0:options:format' ), $this->errors( array( $this->row( 'field', array( 'sources' => $unchecked, 'options' => array( 'raw' => 'yes' ) ) ) ) ) );
+		$this->assertSame( array(), $this->errors( array( $this->row( 'field', array( 'sources' => array( '*' => array( 'core.content' ), 'page' => array( 'meta.gone' ) ), 'options' => array( 'raw' => true ) ) ) ) ) );
 
-		foreach ( array( 0, '0', '', false ) as $off ) {
-			$this->assertSame( array(), $this->errors( array( $this->row( 'field', array( 'sources' => array( '*' => array( 'core.title' ) ), 'options' => array( 'raw' => $off ) ) ) ) ), var_export( $off, true ) );
+		$this->assertSame( array(), $this->errors( array( $this->row( 'field', array( 'sources' => array( '*' => array( 'core.title' ) ), 'options' => array( 'raw' => false ) ) ) ) ), 'False is off.' );
+		foreach ( array( 0, '0', '' ) as $off ) {
+			$this->assertSame( array( '0:options:format' ), $this->errors( array( $this->row( 'field', array( 'sources' => array( '*' => array( 'core.title' ) ), 'options' => array( 'raw' => $off ) ) ) ) ), var_export( $off, true ) );
 		}
 	}
 }

@@ -198,4 +198,16 @@ class KKCE_Polylang_Feed_Integration_Test extends KKCE_Polylang_Test_Case {
 		$this->assertSame( 'rest_invalid_param', $response->as_error()->get_error_code() );
 		$this->assertStringContainsString( 'it, en', (string) wp_json_encode( $response->get_data() ) );
 	}
+
+	/**
+	 * A language sent as a list (`lang[]=en`) is refused, also when it holds a language the site has.
+	 */
+	public function test_a_language_sent_as_a_list_gives_400() {
+		$this->feed( 'news' );
+
+		$response = $this->get( 'news', array( 'lang' => array( 'en' ) ) );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'rest_invalid_param', $response->as_error()->get_error_code() );
+	}
 }

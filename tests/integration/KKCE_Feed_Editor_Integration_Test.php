@@ -475,6 +475,81 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The submitted values are checked as they arrive, before any cleaning: a value that a text sanitizer would
+	 * turn into an allowed one (tags, encoded octets, spaces, line breaks) is refused, the previous value stays and
+	 * the error is reported. An authenticated feed is never opened by such a value.
+	 *
+	 * @dataProvider repairable_value_provider
+	 *
+	 * @param string $field     Field of the form.
+	 * @param mixed  $submitted Submitted value.
+	 * @param string $code      Expected error code.
+	 */
+	public function test_values_a_sanitizer_would_repair_are_refused( string $field, $submitted, string $code ) {
+		$feed = $this->feed();
+		// Saved disabled (an unchecked box sends nothing), so that a status repaired into "on" would show.
+		$disabled = $this->fields();
+		unset( $disabled['active'] );
+		$this->submit( $feed, $disabled );
+		$before = array(
+			'access'     => get_post_meta( $feed, '_kkce_access', true ),
+			'post_types' => Feed_Meta::post_types( $feed ),
+			'per_page'   => get_post_meta( $feed, '_kkce_per_page', true ),
+			'active'     => get_post_meta( $feed, '_kkce_active', true ),
+		);
+
+		$fields = $disabled;
+		$fields[ $field ] = $submitted;
+		$this->submit( $feed, $fields );
+
+		$this->assertSame( $before['access'], get_post_meta( $feed, '_kkce_access', true ), 'Access.' );
+		$this->assertSame( $before['post_types'], Feed_Meta::post_types( $feed ), 'Post types.' );
+		$this->assertSame( $before['per_page'], get_post_meta( $feed, '_kkce_per_page', true ), 'Items per page.' );
+		$this->assertSame( $before['active'], get_post_meta( $feed, '_kkce_active', true ), 'Status.' );
+		$this->assertSame( $code, $this->notices( $feed )[ $field ] ?? null );
+	}
+
+	/**
+	 * Values that sanitize_text_field() would turn into an allowed one.
+	 *
+	 * @return array<string, array{0: string, 1: mixed, 2: string}>
+	 */
+	public static function repairable_value_provider(): array {
+		return array(
+			'access with a tag'          => array( 'access', 'pub<b>lic', 'not_allowed' ),
+			'access with an octet'       => array( 'access', 'pub%41lic', 'not_allowed' ),
+			'access with spaces'         => array( 'access', ' public ', 'not_allowed' ),
+			'access with a line break'   => array( 'access', "public\n", 'not_allowed' ),
+			'access as a list'           => array( 'access', array( 'public' ), 'not_allowed' ),
+			'post type with a tag'       => array( 'post_types', array( 'po<i></i>st' ), 'not_allowed' ),
+			'post type with an octet'    => array( 'post_types', array( 'post%20' ), 'not_allowed' ),
+			'post type with a break'     => array( 'post_types', array( "post\n" ), 'not_allowed' ),
+			'post type as a nested list' => array( 'post_types', array( array( 'post' ) ), 'not_allowed' ),
+			'items per page with a tag'  => array( 'per_page', '5<b>0', 'not_integer' ),
+			'items per page as a list'   => array( 'per_page', array( '50' ), 'not_integer' ),
+			'status with a tag'          => array( 'active', '1<b>', 'not_allowed' ),
+			'status with a space'        => array( 'active', ' 1', 'not_allowed' ),
+			'status as a list'           => array( 'active', array( '1' ), 'not_allowed' ),
+		);
+	}
+
+	/**
+	 * An authenticated feed is not opened by an access that only looks like `public` once cleaned.
+	 */
+	public function test_an_authenticated_feed_is_not_opened_by_a_repaired_access() {
+		$feed = $this->feed();
+		$this->submit( $feed, $this->fields() );
+
+		foreach ( array( 'pub<b>lic', 'pub%41lic', "public\n", 'public<script>x</script>' ) as $access ) {
+			$this->submit( $feed, $this->fields( array( 'access' => $access ) ) );
+			$this->assertSame( 'authenticated', get_post_meta( $feed, '_kkce_access', true ), $access );
+		}
+
+		$this->submit( $feed, $this->fields( array( 'access' => 'public' ) ) );
+		$this->assertSame( 'public', get_post_meta( $feed, '_kkce_access', true ), 'The exact value is accepted.' );
+	}
+
+	/**
 	 * A damaged stored access never opens a feed: the editor shows it as authenticated and keeps it
 	 * authenticated when the form sends an unknown value.
 	 */
@@ -1278,6 +1353,62 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 		// Written without the editor, the meta is sanitized by its own callback.
 		update_post_meta( $feed, Feed_Meta::META_MAPPING, wp_slash( $this->free_texts_json() ) );
 		$this->assertSame( 'alert(1)<b>{core.title}</b>', Feed_Meta::mapping( $feed )['rows'][0]['templates']['*'] );
+	}
+
+	/**
+	 * The options of a row are a closed map of true or false values, not free texts: without `unfiltered_html`, a
+	 * text value or an unknown option carrying markup is refused, from the editor (the saved mapping stays and only
+	 * the error codes are kept) and from any other writer of the meta (the mapping reads as empty).
+	 *
+	 * @dataProvider invalid_options_provider
+	 *
+	 * @param array<string, mixed> $options Options of the row.
+	 * @param string               $code    Expected error code.
+	 */
+	public function test_invalid_options_are_refused_without_unfiltered_html( array $options, string $code ) {
+		$this->without_unfiltered_html();
+		$feed = $this->feed();
+		$this->submit( $feed, $this->fields() );
+		$saved = get_post_meta( $feed, Feed_Meta::META_MAPPING, true );
+
+		$row = array( 'key' => 'body', 'kind' => 'field', 'type' => 'html', 'sources' => array( '*' => array( 'core.content' ) ), 'options' => $options );
+		$this->submit( $feed, $this->fields( array( 'mapping' => $this->mapping_json( array( $row ) ) ) ) );
+
+		$this->assertSame( $saved, get_post_meta( $feed, Feed_Meta::META_MAPPING, true ), 'The saved mapping stays.' );
+		$this->assertContains( array( 'row' => 0, 'field' => 'options', 'code' => $code ), $this->refused( $feed ) );
+		$this->assertStringNotContainsString( '<', (string) wp_json_encode( $this->refused( $feed ) ) );
+
+		// Written without the editor, the meta is refused by its own callback: the mapping reads as empty.
+		update_post_meta( $feed, Feed_Meta::META_MAPPING, wp_slash( $this->mapping_json( array( $row ) ) ) );
+		$this->assertSame( array(), Feed_Meta::mapping( $feed )['rows'] );
+	}
+
+	/**
+	 * Options that are not exactly an allowed name with a true or false value.
+	 *
+	 * @return array<string, array{0: array<string, mixed>, 1: string}>
+	 */
+	public static function invalid_options_provider(): array {
+		return array(
+			'text value'             => array( array( 'raw' => 'yes' ), 'format' ),
+			'number value'           => array( array( 'shortcodes' => 1 ), 'format' ),
+			'unknown name with HTML' => array( array( 'note' => '<img src=x onerror=alert(1)>' ), 'unknown' ),
+			'unknown name, off'      => array( array( 'note' => false ), 'unknown' ),
+		);
+	}
+
+	/**
+	 * Valid options survive the save of a user without `unfiltered_html`; an option turned off is kept as false.
+	 */
+	public function test_valid_options_are_saved_without_unfiltered_html() {
+		$this->without_unfiltered_html();
+		$feed = $this->feed();
+
+		$row = array( 'key' => 'body', 'kind' => 'field', 'type' => 'html', 'sources' => array( '*' => array( 'core.content' ) ), 'options' => array( 'raw' => true, 'shortcodes' => false ) );
+		$this->submit( $feed, $this->fields( array( 'mapping' => $this->mapping_json( array( $row ) ) ) ) );
+
+		$this->assertSame( array( 'raw' => true, 'shortcodes' => false ), Feed_Meta::mapping( $feed )['rows'][0]['options'] );
+		$this->assertFalse( $this->refused( $feed ) );
 	}
 
 	/**

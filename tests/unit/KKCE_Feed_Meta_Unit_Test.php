@@ -108,7 +108,8 @@ class KKCE_Feed_Meta_Unit_Test extends KKCE_Unit_Test_Case {
 	}
 
 	/**
-	 * The source post type is normalized to a lowercase key of at most 20 characters.
+	 * The source post type is kept only when it is already a post type key (at most 20 lowercase letters, digits,
+	 * `_`, `-`); anything else gives an empty string, never a repaired key.
 	 *
 	 * @dataProvider post_type_provider
 	 *
@@ -128,10 +129,13 @@ class KKCE_Feed_Meta_Unit_Test extends KKCE_Unit_Test_Case {
 		return array(
 			'plain'         => array( 'post', 'post' ),
 			'with dash'     => array( 'my-type_2', 'my-type_2' ),
-			'uppercase'     => array( 'Page', 'page' ),
-			'markup'        => array( '<b>post</b>', 'bpostb' ),
-			'spaces'        => array( ' po st ', 'post' ),
-			'too long'      => array( str_repeat( 'a', 30 ), str_repeat( 'a', 20 ) ),
+			'longest'       => array( str_repeat( 'a', 20 ), str_repeat( 'a', 20 ) ),
+			'uppercase'     => array( 'Page', '' ),
+			'markup'        => array( '<b>post</b>', '' ),
+			'spaces'        => array( ' po st ', '' ),
+			'final newline' => array( "post\n", '' ),
+			'encoded octet' => array( 'post%20', '' ),
+			'too long'      => array( str_repeat( 'a', 21 ), '' ),
 			'empty'         => array( '', '' ),
 			'null'          => array( null, '' ),
 			'array'         => array( array( 'post' ), '' ),
@@ -139,8 +143,8 @@ class KKCE_Feed_Meta_Unit_Test extends KKCE_Unit_Test_Case {
 	}
 
 	/**
-	 * A list of source post types is normalized value by value, without empty values or duplicates,
-	 * as a list in the original order.
+	 * A list of source post types keeps the values that are post type keys, without the others and without
+	 * duplicates, as a list in the original order.
 	 *
 	 * @dataProvider post_types_provider
 	 *
@@ -161,7 +165,7 @@ class KKCE_Feed_Meta_Unit_Test extends KKCE_Unit_Test_Case {
 			'one'                   => array( array( 'post' ), array( 'post' ) ),
 			'several in order'      => array( array( 'page', 'post', 'event' ), array( 'page', 'post', 'event' ) ),
 			'duplicates'            => array( array( 'post', 'page', 'post' ), array( 'post', 'page' ) ),
-			'same after normalizing' => array( array( 'Page', 'page' ), array( 'page' ) ),
+			'not exact dropped'     => array( array( 'Page', 'page', ' post', '<b>post</b>' ), array( 'page' ) ),
 			'empty values dropped'  => array( array( '', 'post', '<>' ), array( 'post' ) ),
 			'non strings dropped'   => array( array( null, 3, array( 'page' ), 'post' ), array( 'post' ) ),
 			'keys renumbered'       => array( array( 5 => 'post', 'x' => 'page' ), array( 'post', 'page' ) ),

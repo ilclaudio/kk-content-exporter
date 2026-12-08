@@ -88,9 +88,11 @@ final class Guide_Page {
 			wp_die( esc_html__( 'You do not have permission to access this page.', 'kk-content-exporter' ), 403 );
 		}
 
-		// Read-only choice of the tab to show, compared with a fixed list: no state changes, so no nonce.
+		// Read-only choice of the tab to show, compared with a fixed list: no state changes, so no nonce. The name is
+		// compared as it arrives, never repaired (sanitize_key() would turn 'FIELD' into 'field'): filter_var() gives
+		// it back only when it has the form of a tab name, and Guide_Tabs::choose() compares it exactly.
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only navigation between the tabs, compared with a fixed list.
-		$requested = isset( $_GET['tab'] ) && is_string( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+		$requested = isset( $_GET['tab'] ) ? filter_var( wp_unslash( $_GET['tab'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/\A[a-z]{1,20}\z/' ) ) ) : '';
 		$current   = Guide_Tabs::choose( $requested );
 		$labels    = self::labels();
 		?>

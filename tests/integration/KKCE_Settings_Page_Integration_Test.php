@@ -52,7 +52,9 @@ class KKCE_Settings_Page_Integration_Test extends WP_UnitTestCase {
 		unset( $submenu['edit.php?post_type=kkce_feed'] );
 		unregister_setting( Settings_Page::GROUP, Settings::OPTION );
 		delete_option( Settings::OPTION );
-		$GLOBALS['current_screen'] = null;
+		// The errors of the Settings API are a global list: a test must not see those of the previous one.
+		$GLOBALS['wp_settings_errors'] = array();
+		$GLOBALS['current_screen']     = null;
 
 		parent::tear_down();
 	}
@@ -127,7 +129,8 @@ class KKCE_Settings_Page_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Saving goes through the sanitizer: unchecked boxes are off, the maximum is a whole number.
+	 * Saving goes through the sanitizer: unchecked boxes are off, the maximum is a whole number, a switch with a
+	 * value that is not the one of the box (`on`) keeps its previous value and is reported.
 	 */
 	public function test_saving_sanitizes_the_settings() {
 		update_option(
@@ -153,6 +156,7 @@ class KKCE_Settings_Page_Integration_Test extends WP_UnitTestCase {
 			),
 			get_option( Settings::OPTION )
 		);
+		$this->assertSame( array( 'kkce_remove_data' ), wp_list_pluck( get_settings_errors( Settings::OPTION ), 'code' ) );
 	}
 
 	/**
@@ -167,6 +171,19 @@ class KKCE_Settings_Page_Integration_Test extends WP_UnitTestCase {
 		$errors = wp_list_pluck( get_settings_errors( Settings::OPTION ), 'message' );
 		$this->assertNotEmpty( $errors );
 		$this->assertStringContainsString( 'whole number', (string) $errors[0] );
+	}
+
+	/**
+	 * A switch saved with a value that is not the one of the box is refused through the real sanitizer: the
+	 * authentication requirement is not turned off by `yes`, and the error is shown.
+	 */
+	public function test_an_invalid_switch_keeps_the_previous_value_with_an_error() {
+		update_option( Settings::OPTION, array( 'enabled' => '1', 'require_auth' => '1', 'max_per_page' => '150' ) );
+
+		update_option( Settings::OPTION, array( 'enabled' => '1', 'require_auth' => 'yes', 'max_per_page' => '150' ) );
+
+		$this->assertTrue( Settings::get()['require_auth'] );
+		$this->assertNotEmpty( get_settings_errors( Settings::OPTION ) );
 	}
 
 	/**

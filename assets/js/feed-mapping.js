@@ -1088,8 +1088,8 @@
 
 		/**
 		 * Keeps the data of a `field` row consistent: options only when a source accepts them, without the ones
-		 * turned off (`false`; other values, such as a date format, are kept), confirmations only for sources
-		 * still in the row.
+		 * turned off (`false`; the server accepts only true or false), confirmations only for sources still in
+		 * the row.
 		 *
 		 * @param {Object} row Row of the mapping.
 		 */

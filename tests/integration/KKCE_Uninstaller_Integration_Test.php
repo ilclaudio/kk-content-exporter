@@ -162,7 +162,8 @@ class KKCE_Uninstaller_Integration_Test extends WP_UnitTestCase {
 	 */
 	public function test_a_damaged_setting_removes_nothing() {
 		update_option( Settings::OPTION, array( 'remove_data' => 'yes please' ) );
-		// The sanitizer turns it off; store the raw damaged value to be sure the reader is safe too.
+		// The sanitizer refuses it and keeps the previous value (off); store the raw damaged value to be sure the
+		// reader is safe too.
 		global $wpdb;
 		$wpdb->update( $wpdb->options, array( 'option_value' => serialize( array( 'remove_data' => 'yes please' ) ) ), array( 'option_name' => Settings::OPTION ) );
 		wp_cache_delete( Settings::OPTION, 'options' );

@@ -48,8 +48,10 @@ final class Admin_Routes {
 
 	/**
 	 * Allowed form of a post type key in the requests (the keys WordPress accepts, up to 20 characters).
+	 * The pattern ends with `\z`, not `$`: WordPress checks it with `preg_match()`, where `$` also matches
+	 * before a final line break.
 	 */
-	private const POST_TYPE_PATTERN = '^[a-z0-9_-]{1,20}$';
+	private const POST_TYPE_PATTERN = '^[a-z0-9_-]{1,20}\z';
 
 	/**
 	 * Most post types accepted in one request.

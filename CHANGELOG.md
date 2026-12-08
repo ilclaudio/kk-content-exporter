@@ -10,6 +10,12 @@ Allowed TAGS: Added, Changed, Deprecated, Removed, Fixed, Security.
 
 
 ## [1.0.3] - Unreleased
+### Security
+- The options of a mapping row accept only their known names with a true or false value; anything else is refused.
+- The feed editor and the guide check submitted values as they are, refusing a wrong value instead of cleaning it into a valid one.
+- A settings switch saved with a wrong value keeps its previous value and shows an error, instead of being turned off.
+- A malformed source post type stored for a feed is ignored instead of being turned into a real post type.
+- The admin routes of the editor refuse a post type name followed by a line break.
 
 ## [1.0.2] - 2026-12-03
 ### Security

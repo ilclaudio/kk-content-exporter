@@ -136,7 +136,11 @@ class KKCE_Feed_List_Integration_Test extends WP_UnitTestCase {
 		);
 		wp_cache_delete( $id, 'post_meta' );
 
-		$this->assertStringNotContainsString( '<', $this->cell( 'kkce_source', $id ) );
+		// The damaged row is dropped, never repaired: the cell shows its own placeholder, not the injected markup.
+		$cell = $this->cell( 'kkce_source', $id );
+		$this->assertStringNotContainsString( '<script', $cell );
+		$this->assertStringNotContainsString( 'alert', $cell );
+		$this->assertStringContainsString( 'Not set', $cell );
 	}
 
 	/**

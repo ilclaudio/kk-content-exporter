@@ -317,16 +317,56 @@ final class Feed_Editor {
 			return $data;
 		}
 
+		// Every value is validated as it arrives, never cleaned first: a text sanitizer would repair a wrong value into
+		// an allowed one ('pub<b>lic' or 'pub%41lic' into 'public', 'po<i></i>st' into 'post', '5<b>0' into 50, '1<b>'
+		// into on), which must instead be refused, keeping the saved value. filter_var() gives back the exact value
+		// when it has the expected form and false otherwise (a list included); Feed_Form then compares it strictly
+		// with the allowed values.
+
 		// No checkbox checked sends nothing: an empty list. A value that is not a list (a tampered request)
-		// becomes null, which the validation refuses, keeping the saved list.
-		// Post types and access go through sanitize_text_field(), not sanitize_key(): sanitize_key() would repair
-		// a wrong value ('PUBLIC' or 'pub lic' into 'public', 'Post<' into 'post') and Feed_Form would accept it,
-		// while a value that is not exactly an allowed one must be refused and keep the saved one.
+		// becomes null, which the validation refuses, keeping the saved list. An element that is not a post type key
+		// becomes false, which refuses the whole list.
 		$post_types = array();
 		if ( isset( $_POST[ self::FIELD ]['post_types'] ) ) {
 			$post_types = is_array( $_POST[ self::FIELD ]['post_types'] )
-				? array_values( array_map( 'sanitize_text_field', wp_unslash( $_POST[ self::FIELD ]['post_types'] ) ) )
+				? array_values(
+					(array) filter_var(
+						wp_unslash( $_POST[ self::FIELD ]['post_types'] ),
+						FILTER_VALIDATE_REGEXP,
+						array(
+							'options' => array( 'regexp' => Feed_Validator::POST_TYPE_PATTERN ),
+							'flags'   => FILTER_REQUIRE_ARRAY,
+						)
+					)
+				)
 				: null;
+		}
+
+		// Access: exactly one of the two values, otherwise '' (refused by Feed_Form).
+		$access = '';
+		if ( isset( $_POST[ self::FIELD ]['access'] ) ) {
+			$valid  = filter_var(
+				wp_unslash( $_POST[ self::FIELD ]['access'] ),
+				FILTER_VALIDATE_REGEXP,
+				array( 'options' => array( 'regexp' => '/\A(?:' . Feed_Meta::ACCESS_PUBLIC . '|' . Feed_Meta::ACCESS_AUTHENTICATED . ')\z/' ) )
+			);
+			$access = is_string( $valid ) ? $valid : '';
+		}
+
+		// Status: a checkbox. Not sent means off; sent, it must be exactly '1', otherwise null (refused by Feed_Form,
+		// which keeps the saved status).
+		$active = false;
+		if ( isset( $_POST[ self::FIELD ]['active'] ) ) {
+			$valid  = filter_var( wp_unslash( $_POST[ self::FIELD ]['active'] ), FILTER_VALIDATE_REGEXP, array( 'options' => array( 'regexp' => '/\A1\z/' ) ) );
+			$active = '1' === $valid ? true : null;
+		}
+
+		// Items per page: a whole number, read by FILTER_VALIDATE_INT (spaces around it and a leading plus are
+		// accepted, as documented); anything else gives '' (refused by Feed_Form).
+		$per_page = '';
+		if ( isset( $_POST[ self::FIELD ]['per_page'] ) ) {
+			$valid    = filter_var( wp_unslash( $_POST[ self::FIELD ]['per_page'] ), FILTER_VALIDATE_INT );
+			$per_page = is_int( $valid ) ? (string) $valid : '';
 		}
 
 		// The submitted slug is validated, never repaired: filter_var() gives it back unchanged when it has the
@@ -346,9 +386,9 @@ final class Feed_Editor {
 		$input = array(
 			'slug'       => $slug,
 			'post_types' => $post_types,
-			'access'     => isset( $_POST[ self::FIELD ]['access'] ) ? sanitize_text_field( wp_unslash( $_POST[ self::FIELD ]['access'] ) ) : '',
-			'active'     => isset( $_POST[ self::FIELD ]['active'] ) && '1' === sanitize_text_field( wp_unslash( $_POST[ self::FIELD ]['active'] ) ),
-			'per_page'   => isset( $_POST[ self::FIELD ]['per_page'] ) ? sanitize_text_field( wp_unslash( $_POST[ self::FIELD ]['per_page'] ) ) : '',
+			'access'     => $access,
+			'active'     => $active,
+			'per_page'   => $per_page,
 		);
 
 		// The mapping is a JSON document: a text sanitizer would break its syntax. submitted_mapping() decodes it and
@@ -673,6 +713,7 @@ final class Feed_Editor {
 			'post_types.empty'    => __( 'Choose at least one source post type.', 'kk-content-exporter' ),
 			'post_types.not_allowed' =>__( 'One of the source post types is not available. The previous sources were kept.', 'kk-content-exporter' ),
 			'access.not_allowed'  => __( 'The access value is not valid. The previous access was kept.', 'kk-content-exporter' ),
+			'active.not_allowed'  => __( 'The status value is not valid. The previous status was kept.', 'kk-content-exporter' ),
 			'per_page.too_large'  => sprintf(
 				/* translators: %d: maximum number of items per page set in the plugin settings. */
 				__( 'Items per page cannot be higher than the maximum set in the plugin settings (%d). The previous value was kept.', 'kk-content-exporter' ),

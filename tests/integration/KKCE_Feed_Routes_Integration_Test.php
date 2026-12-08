@@ -7,6 +7,7 @@
 
 use KKCE\Feed_Meta;
 use KKCE\Feed_Post_Type;
+use KKCE\Rest\Admin_Routes;
 use KKCE\Rest\Feed_Routes;
 use KKCE\Settings;
 
@@ -958,6 +959,29 @@ class KKCE_Feed_Routes_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A source post type stored outside the editor in a form that is not exactly a post type key (`Page`, ` page`)
+	 * is dropped, never repaired into a real post type: written through the meta API or directly in the database,
+	 * it does not widen what the feed exports.
+	 */
+	public function test_a_damaged_source_post_type_is_not_exported() {
+		$feed = $this->feed( 'mixed', array( 'post_types' => array( 'post', 'Page' ) ) );
+		$this->item( array( 'post_title' => 'A post' ) );
+		$this->item( array( 'post_type' => 'page', 'post_title' => 'A page' ) );
+
+		$data = $this->get( 'mixed' )->get_data();
+		$this->assertSame( 1, $data['pagination']['total'], 'Written through the meta API.' );
+		$this->assertSame( 'A post', $data['items'][0]->title );
+
+		// Written directly in the database, without the sanitizer: the reader drops it too.
+		global $wpdb;
+		$wpdb->insert( $wpdb->postmeta, array( 'post_id' => $feed, 'meta_key' => Feed_Meta::META_POST_TYPE, 'meta_value' => ' page' ) );
+		wp_cache_delete( $feed, 'post_meta' );
+
+		$this->assertSame( array( 'post' ), Feed_Meta::post_types( $feed ) );
+		$this->assertSame( 1, $this->get( 'mixed' )->get_data()['pagination']['total'], 'Written in the database.' );
+	}
+
+	/**
 	 * `page` and `per_page` choose the page; the requested items per page replace the ones of the feed.
 	 */
 	public function test_page_and_per_page_choose_the_page() {
@@ -1050,6 +1074,44 @@ class KKCE_Feed_Routes_Integration_Test extends WP_UnitTestCase {
 			'decimal page'      => array( array( 'page' => '1.5' ) ),
 			'per_page zero'     => array( array( 'per_page' => '0' ) ),
 			'per_page as text'  => array( array( 'per_page' => 'all' ) ),
+		);
+	}
+
+	/**
+	 * A parameter sent as a list (`page[]=1`) is refused through the REST server, also when the list holds a
+	 * valid value: the parameters with their own check (`per_page`, `lang`, the dates) check the type too.
+	 *
+	 * @dataProvider array_parameter_provider
+	 *
+	 * @param string $param Parameter.
+	 * @param string $value Value that would be valid alone.
+	 */
+	public function test_a_parameter_sent_as_a_list_gives_400( string $param, string $value ) {
+		$this->feed( 'news' );
+		$this->item();
+
+		$this->assertSame( 200, $this->get( 'news', 'lang' === $param ? array() : array( $param => $value ) )->get_status(), 'The value alone is valid.' );
+
+		$response = $this->get( 'news', array( $param => array( $value ) ) );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'rest_invalid_param', $response->as_error()->get_error_code() );
+	}
+
+	/**
+	 * Data for test_a_parameter_sent_as_a_list_gives_400(). Without Polylang `lang` is refused anyway: the
+	 * list with Polylang active is in tests/integration/polylang.
+	 *
+	 * @return array<string, array{0: string, 1: string}>
+	 */
+	public function array_parameter_provider(): array {
+		return array(
+			'page'            => array( 'page', '1' ),
+			'per_page'        => array( 'per_page', '5' ),
+			'modified_after'  => array( 'modified_after', '2026-11-01T10:00:00Z' ),
+			'modified_before' => array( 'modified_before', '2026-11-01T10:00:00Z' ),
+			'published_after' => array( 'published_after', '2026-11-01T10:00:00Z' ),
+			'lang'            => array( 'lang', 'en' ),
 		);
 	}
 
@@ -1221,5 +1283,61 @@ class KKCE_Feed_Routes_Integration_Test extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'modified_before', wp_json_encode( $response->get_data() ) );
 
 		$this->assertSame( array_slice( $ids, 2 ), $this->ids( $this->get( 'news', array( 'modified_after' => '2026-11-01T11:00:00Z' ) ) ) );
+	}
+
+	/**
+	 * The feed and preview apply all five rules with the same values and JSON types.
+	 */
+	public function test_preview_and_feed_export_the_same_mapping_fields() {
+		$post_id = self::factory()->post->create( array( 'post_status' => 'publish', 'post_title' => 'Alpha' ) );
+		$rows    = array(
+			array( 'key' => 'title', 'kind' => 'field', 'type' => 'string', 'sources' => array( '*' => array( 'core.title' ) ) ),
+			array( 'key' => 'zero', 'kind' => 'fixed', 'type' => 'number', 'values' => array( '*' => 0 ) ),
+			array( 'key' => 'label', 'kind' => 'template', 'type' => 'string', 'templates' => array( '*' => 'Title: {core.title}' ) ),
+			array(
+				'key'     => 'category',
+				'kind'    => 'lookup',
+				'type'    => 'string',
+				'inputs'  => array( '*' => 'core.type' ),
+				'cases'   => array( array( 'match' => 'post', 'output' => array( 'fixed' => 'article' ) ) ),
+				'default' => array( 'input' => true ),
+			),
+			array(
+				'key'      => 'flag',
+				'kind'     => 'condition',
+				'type'     => 'boolean',
+				'inputs'   => array( '*' => 'core.type' ),
+				'operator' => 'equals',
+				'matches'  => array( 'post' ),
+				'then'     => array( 'fixed' => false ),
+				'else'     => array( 'fixed' => true ),
+			),
+		);
+		$feed    = $this->feed( 'mapping-parity', array( 'rows' => $rows ) );
+		$saved   = get_post_meta( $feed, Feed_Meta::META_MAPPING, true );
+
+		wp_set_current_user( self::$admin );
+		$request = new WP_REST_Request( 'POST', '/' . Admin_Routes::NAMESPACE . '/preview' );
+		$request->set_body_params(
+			array(
+				'post_types' => array( 'post' ),
+				'post_id'    => $post_id,
+				'mapping'    => wp_json_encode( array( 'version' => 1, 'rows' => $rows ) ),
+			)
+		);
+		$preview = rest_do_request( $request );
+		$this->assertSame( 200, $preview->get_status() );
+		$this->assertCount( 1, $preview->get_data()['items'] );
+		$this->assertSame( $post_id, $preview->get_data()['items'][0]['post']['id'] );
+		$this->assertSame( $saved, get_post_meta( $feed, Feed_Meta::META_MAPPING, true ), 'Preview does not write the feed configuration.' );
+
+		wp_set_current_user( 0 );
+		$response = $this->get( 'mapping-parity' );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertCount( 1, $response->get_data()['items'] );
+
+		$expected = array( 'title' => 'Alpha', 'zero' => 0, 'label' => 'Title: Alpha', 'category' => 'article', 'flag' => false );
+		$this->assertSame( $expected, (array) $preview->get_data()['items'][0]['data'] );
+		$this->assertSame( $expected, (array) $response->get_data()['items'][0] );
 	}
 }

@@ -165,4 +165,13 @@ class KKCE_Guide_Page_Integration_Test extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( '<script>alert', $html );
 		$this->assertStringContainsString( 'Every item has all the keys', $this->page( array( 'lookup' ) ) );
 	}
+
+	/**
+	 * A tab name is compared as it arrives, never repaired: `FIELD`, `Field` or ` field` are not the tab `field`.
+	 */
+	public function test_a_tab_name_that_is_not_exact_shows_the_overview() {
+		foreach ( array( 'FIELD', 'Field', ' field', 'fie<b>ld' ) as $tab ) {
+			$this->assertStringContainsString( 'Every item has all the keys', $this->page( $tab ), $tab );
+		}
+	}
 }

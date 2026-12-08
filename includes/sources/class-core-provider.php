@@ -8,6 +8,7 @@
 namespace KKCE\Sources;
 
 use KKCE\Output\Content_Renderer;
+use KKCE\Output\Mapping;
 use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
@@ -26,9 +27,9 @@ defined( 'ABSPATH' ) || exit;
 final class Core_Provider {
 
 	/**
-	 * Options of the content and of the excerpt: run the shortcodes, or give the raw text.
+	 * Options of the content and of the excerpt: run the shortcodes, or give the raw text (every option of a row).
 	 */
-	private const TEXT_OPTIONS = array( 'shortcodes', 'raw' );
+	private const TEXT_OPTIONS = Mapping::OPTIONS;
 
 	/**
 	 * The technical definition of the core sources: identifier => declared type, in the order shown to the

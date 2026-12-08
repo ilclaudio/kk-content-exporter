@@ -53,16 +53,6 @@ final class Mapping_Validator {
 	public const VALUE_MAX_LENGTH = 1000;
 
 	/**
-	 * Maximum number of options of a row.
-	 */
-	public const MAX_OPTIONS = 10;
-
-	/**
-	 * Maximum length of the text of an option, in characters.
-	 */
-	public const OPTION_MAX_LENGTH = 100;
-
-	/**
 	 * Maximum number of cases of the table of a `lookup` row, and of texts compared by `one_of` in a `condition`
 	 * row.
 	 */
@@ -109,11 +99,6 @@ final class Mapping_Validator {
 	 * Format of the key of a map of post types: a post type key, or `*` for every post type of the feed.
 	 */
 	private const POST_TYPE_PATTERN = '/\A(?:\*|[a-z0-9_-]{1,20})\z/';
-
-	/**
-	 * Format of the name of an option.
-	 */
-	private const OPTION_PATTERN = '/\A[a-z][a-z0-9_]{0,31}\z/';
 
 	/**
 	 * Reads, checks and normalizes the JSON text of a mapping in one call.
@@ -837,7 +822,8 @@ final class Mapping_Validator {
 	}
 
 	/**
-	 * Errors of the options of a row: a small map of plain settings; only a `field` row can have some.
+	 * Errors of the options of a row: a map of the names of `Mapping::OPTIONS` to true or false; only a `field`
+	 * row can have some.
 	 *
 	 * @param mixed $options    Value of the field.
 	 * @param bool  $can_have   Whether the kind of row accepts options.
@@ -856,16 +842,14 @@ final class Mapping_Validator {
 			return array( 'not_allowed' );
 		}
 
-		if ( count( $options ) > self::MAX_OPTIONS ) {
-			return array( 'too_many' );
-		}
-
+		// A closed map: the name must be exactly one of the options and the value exactly true or false. Anything
+		// else (an unknown name, also turned off; a text, a number, null) is refused, never repaired or kept.
 		$codes = array();
 		foreach ( $options as $name => $value ) {
-			if ( 1 !== preg_match( self::OPTION_PATTERN, (string) $name ) || ! is_scalar( $value ) ) {
+			if ( ! in_array( $name, Mapping::OPTIONS, true ) ) {
+				$codes[] = 'unknown';
+			} elseif ( ! is_bool( $value ) ) {
 				$codes[] = 'format';
-			} elseif ( is_string( $value ) && mb_strlen( $value, 'UTF-8' ) > self::OPTION_MAX_LENGTH ) {
-				$codes[] = 'too_long';
 			}
 		}
 

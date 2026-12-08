@@ -65,11 +65,6 @@ final class Feed_Meta {
 	public const DEFAULT_PER_PAGE = 50;
 
 	/**
-	 * Maximum length of a post type key in WordPress.
-	 */
-	private const POST_TYPE_MAX_LENGTH = 20;
-
-	/**
 	 * Registers the configuration meta of a feed. Hooked on `init` by `Plugin::boot()`.
 	 *
 	 * The meta are never exposed in REST, are sanitized on every write and can be edited only by
@@ -194,27 +189,22 @@ final class Feed_Meta {
 	}
 
 	/**
-	 * Normalizes the key of the source post type: lowercase letters, digits, dash and underscore.
+	 * Keeps the key of a source post type only when it is exactly a post type key (`Feed_Validator::POST_TYPE_PATTERN`).
 	 *
-	 * Only the format is normalized here; checking that the post type exists and is public belongs
-	 * to the validation of the feed.
+	 * A value in another form (capitals, spaces, markup, too long) is damaged or written by other code: it gives an
+	 * empty string, so the row is dropped, never repaired into a real post type that would widen the export.
+	 * Checking that the post type exists and is public belongs to the validation of the feed.
 	 *
 	 * @param mixed $value Raw value.
 	 * @return string
 	 */
 	public static function sanitize_post_type( $value ): string {
-		if ( ! is_string( $value ) ) {
-			return '';
-		}
-
-		$key = preg_replace( '/[^a-z0-9_-]/', '', strtolower( $value ) );
-
-		return substr( (string) $key, 0, self::POST_TYPE_MAX_LENGTH );
+		return is_string( $value ) && 1 === preg_match( Feed_Validator::POST_TYPE_PATTERN, $value ) ? $value : '';
 	}
 
 	/**
-	 * Normalizes a list of source post types: every value with `sanitize_post_type()`, then without
-	 * empty values and duplicates, in the original order. Anything that is not an array gives an
+	 * Cleans a list of source post types: every value through `sanitize_post_type()`, then without the
+	 * dropped values and duplicates, in the original order. Anything that is not an array gives an
 	 * empty list.
 	 *
 	 * @param mixed $values Raw values.

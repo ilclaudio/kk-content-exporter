@@ -72,6 +72,12 @@ final class Mapping {
 	public const TYPES = array( 'auto', 'string', 'html', 'number', 'boolean', 'datetime', 'url', 'list' );
 
 	/**
+	 * Options of a `field` row: the only names a row can set, each exactly true or false. Which sources accept
+	 * them is said by the catalog.
+	 */
+	public const OPTIONS = array( 'shortcodes', 'raw' );
+
+	/**
 	 * Groups of source identifiers (`group.name`): the first part says who provides the value.
 	 */
 	public const SOURCE_GROUPS = array( 'core', 'meta', 'taxonomy', 'image', 'language', 'acf', 'cmb2' );

@@ -31,7 +31,7 @@ defined( 'ABSPATH' ) || exit;
  * - a feed can be active only with at least one row of mapping (`require_rows()`, applied by the editor once
  *   the mapping of the request is checked).
  *
- * @phpstan-type FormInput array{slug: string, post_types: mixed, access: string, active: bool, per_page: string}
+ * @phpstan-type FormInput array{slug: string, post_types: mixed, access: string, active: bool|null, per_page: string}
  * @phpstan-type FormValues array{slug: string, post_types: list<string>, access: string, active: bool, per_page: int}
  * @phpstan-type FormContext array{slug_is_taken: callable(string): bool, allowed_post_types: list<string>, max_per_page: int, current: FormValues}
  */
@@ -99,12 +99,20 @@ final class Feed_Form {
 			$errors['per_page'] = $code;
 		}
 
+		// The status is a checkbox: true when checked, false when not sent. Null means it was sent with another value:
+		// refused, never read as on or off, so the current status is kept (and checked again below).
+		$active = $input['active'];
+		if ( null === $active ) {
+			$errors['active'] = Feed_Validator::ERROR_NOT_ALLOWED;
+			$active           = $current['active'];
+		}
+
 		$values['active'] = false;
-		if ( $input['active'] ) {
+		if ( $active ) {
 			if ( $slug_usable && array() !== $values['post_types'] ) {
 				$values['active'] = true;
 			} else {
-				$errors['active'] = self::ERROR_INCOMPLETE;
+				$errors['active'] ??= self::ERROR_INCOMPLETE;
 			}
 		}
 
