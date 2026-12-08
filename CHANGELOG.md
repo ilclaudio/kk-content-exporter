@@ -10,7 +10,10 @@ Allowed TAGS: Added, Changed, Deprecated, Removed, Fixed, Security.
 
 
 ## [1.0.3] - Unreleased
+### Changed
+- Development: integration and end-to-end environments use WordPress 7.2; CI also checks the minimum WordPress 6.4.
 ### Security
+- Development: update cross-spawn and minimatch to patched versions after dependency audit findings.
 - The options of a mapping row accept only their known names with a true or false value; anything else is refused.
 - The feed editor and the guide check submitted values as they are, refusing a wrong value instead of cleaning it into a valid one.
 - A settings switch saved with a wrong value keeps its previous value and shows an error, instead of being turned off.

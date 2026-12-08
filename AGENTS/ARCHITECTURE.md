@@ -75,7 +75,7 @@ mapping editor and the mapping editor with its save, the post meta, taxonomy, fe
 | `tests/e2e/`, `playwright.config.js` | End-to-end tests (Playwright, Chromium, axe-core): `specs/`, `support/`, README with the list of the tests |
 | `tests/bin/` | Node scripts behind the Composer test commands: `integration.mjs`, `e2e.mjs`, `docker.mjs` (Docker check), `tools.mjs` (shared: plugin root, executables of npm packages, commands run as arrays without a shell) |
 | `package.json`, `package-lock.json` | npm test tools only (`@wordpress/env`, `@playwright/test`, `@axe-core/playwright`, exact versions); never shipped |
-| `.wp-env.e2etest.json`, `.wp-env.inttest.json` | wp-env environments: development (E2E, port 8890) and tests (integration, port 8891), WordPress 7.1.4, PHP 8.3; the test environment also mounts Polylang 3.9.2 from WordPress.org, not activated |
+| `.wp-env.e2etest.json`, `.wp-env.inttest.json` | wp-env environments: development (E2E, port 8890) and tests (integration, port 8891), WordPress 7.2, PHP 8.3; the test environment also mounts Polylang 3.9.2 from WordPress.org, not activated |
 | `.github/workflows/` | `ci.yml` (automatic checks and integration suite), `functional.yml` (*End-to-end tests*, started by hand) |
 | `tests/phpstan/` | PHPStan bootstrap (runtime constants) and `polylang-stubs.php`: the Polylang functions the plugin calls, copied by hand from Polylang 3.9.2 (no `wpsyntex/polylang-stubs` release for 3.9) |
 | `.githooks/` | Git hooks (pre-commit, commit-msg) |
@@ -322,7 +322,7 @@ root. All scripts are non-interactive and can be reused by a future CI.
 | `composer run test:unit` | Unit suite (includes the contract tests listed in `tests/README.md`) | Yes |
 | `composer run test:all` | Unit suite, then the integration suite in Docker | No |
 | `composer run test:integration` (`npm run test:integration`) | Integration suite in the wp-env test environment (`.wp-env.inttest.json`, port 8891, database `kkce_wordpress_test` created on start; `tests/bin/integration.mjs`, which first checks that Docker answers, then runs the `integration` suite and the `polylang` suite in two PHPUnit processes) | No |
-| `composer run env:start` / `env:stop` / `env:destroy`, and `env:tests:start` / `env:tests:stop` / `env:tests:destroy` for the integration environment, `env:stop:all` / `env:destroy:all` for both (npm scripts of the same name; `destroy` deletes without confirmation) | wp-env development environment for the E2E suite (`.wp-env.e2etest.json`, WordPress 7.1.4, PHP 8.3, http://localhost:8890) | No |
+| `composer run env:start` / `env:stop` / `env:destroy`, and `env:tests:start` / `env:tests:stop` / `env:tests:destroy` for the integration environment, `env:stop:all` / `env:destroy:all` for both (npm scripts of the same name; `destroy` deletes without confirmation) | wp-env development environment for the E2E suite (`.wp-env.e2etest.json`, WordPress 7.2, PHP 8.3, http://localhost:8890) | No |
 | `composer run test:e2e` (`npm run test:e2e`) | Starts the wp-env development environment when needed, then the Playwright E2E suite (`tests/bin/e2e.mjs`; `tests/e2e/`, Chromium, one worker, axe-core on the elements of the plugin); `composer run test:e2e:headed`, `test:e2e:ui`, `test:e2e:report` for debugging | No |
 | `composer run check` | `lint`, `phpcs`, `phpstan`, `test:unit` | — |
 | `composer run hooks:install` | Activates `.githooks/` in the clone | — |
@@ -336,7 +336,7 @@ first lines without an allowed prefix or longer than 255 characters. CI on GitHu
 validates Composer configuration and its lockfile before installation, runs `composer run check` on PHP
 8.3 and 8.4, `composer audit --locked`, `git diff --check` on every versioned file, the release ZIP build
 (`build:zip -- --skip-checks`), `npm audit --audit-level=high` and actionlint (container pinned by digest).
-Integration tests use wp-env on WordPress 7.1.4 and the minimum 6.4 (`WP_ENV_CORE`; Polylang tests are
+Integration tests use wp-env on WordPress 7.2 and the minimum 6.4 (`WP_ENV_CORE`; Polylang tests are
 skipped on 6.4 because Polylang 3.9.2 needs 6.8). CI runs on push/pull request to `main` and `dev`, and
 supports `workflow_dispatch`. Runs superseded on the same workflow/ref are cancelled. Check/package
 jobs have 15-minute timeouts, other short jobs 10, integration 30. All checkouts disable persistent
@@ -352,8 +352,9 @@ in a comment (`KKCE_CI_Workflow_Unit_Test`): to update one, read the commit of t
 at three open PRs per ecosystem, with minor/patch groups for Composer/npm and separate major updates.
 Maintainers review and merge the PRs. Scheduled updates require this configuration on the default branch.
 The npm tools are development-only; targeted overrides for rimraf, Express, cross-spawn, ws and
-isomorphic-git replace vulnerable transitive pins. The security updates of 2026-12-03 pin cross-spawn
-7.1.0, ws 8.23.0 and isomorphic-git 1.38.8 while keeping wp-env 12.2.0. Reassess and remove each override
+isomorphic-git replace vulnerable transitive pins. The current pins include cross-spawn 7.1.1,
+ws 8.23.0 and isomorphic-git 1.38.8 while keeping wp-env 12.2.0; the lockfile also selects minimatch
+11.0.11. The cross-spawn and minimatch security fixes were updated on 2026-12-08. Reassess and remove each override
 when upstream dependencies include the fix; run npm audit, integration and E2E whenever changing these tools.
 
 

@@ -1,6 +1,6 @@
 # Continuous integration: calls the same Composer scripts used locally and by the Git hooks
 # (see "Quality checks" in AGENTS/ARCHITECTURE.md), checks the whitespace of the repository, builds the
-# release ZIP, audits the npm test tools and runs the integration suite in Docker (wp-env) on WordPress 7.1.4
+# release ZIP, audits the npm test tools and runs the integration suite in Docker (wp-env) on WordPress 7.2
 # and on the minimum version 6.4. The end-to-end suite is in functional.yml (started by hand).
 # Actions are pinned to a full commit SHA, with the tag in a comment (checked by
 # tests/unit/KKCE_CI_Workflow_Unit_Test.php); update the SHA and the comment together.
@@ -139,7 +139,7 @@ jobs:
       matrix:
         include:
           # The version of .wp-env.inttest.json.
-          - wordpress: '7.1.4'
+          - wordpress: '7.2'
             core: ''
           # The minimum version declared by the plugin.
           - wordpress: '6.4.14'

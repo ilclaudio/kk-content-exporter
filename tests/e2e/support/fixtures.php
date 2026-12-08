@@ -6,8 +6,6 @@
  *     wp eval-file wp-content/plugins/kk-content-exporter/tests/e2e/support/fixtures.php cleanup
  *
  * `create` makes the posts, pages and feed described by the JSON options and prints their IDs as JSON.
- * With `--user=admin`, the same call can set the administrator's `locale`.
- * `cleanup` can restore the previous locale in the same call that deletes the test objects.
  * Every object it creates has a slug that starts with `kkce-e2e-`, and `cleanup` deletes exactly those
  * objects (any status, without the trash), so nothing else of the environment is touched.
  *
@@ -47,7 +45,7 @@ function kkce_e2e_item( $post_type, $slug, array $item ) {
  *
  * @param string $name    Short name of the test (letters, digits, dashes).
  * @param array  $options `post_types` of the feed, `posts` and `pages` (lists of title, excerpt, content, meta),
- *                        `rows` of a mapping to save, and optional `locale`.
+ *                        and `rows` of a mapping to save.
  * @return array<string, mixed> IDs of the feed and of the items.
  */
 function kkce_e2e_create( $name, array $options ) {
@@ -92,11 +90,6 @@ function kkce_e2e_create( $name, array $options ) {
 
 	$result['feed'] = $feed;
 	$result['slug'] = $slug;
-	if ( isset( $options['locale'] ) && is_string( $options['locale'] ) ) {
-		$user_id = get_current_user_id();
-		$result['previous_locale'] = metadata_exists( 'user', $user_id, 'locale' ) ? get_user_meta( $user_id, 'locale', true ) : null;
-		update_user_meta( $user_id, 'locale', $options['locale'] );
-	}
 
 	return $result;
 }
@@ -122,16 +115,8 @@ if ( 'create' === $kkce_e2e_command && isset( $args[1] ) && 1 === preg_match( '/
 	$kkce_e2e_options = isset( $args[2] ) ? json_decode( $args[2], true ) : array();
 	echo wp_json_encode( kkce_e2e_create( $args[1], is_array( $kkce_e2e_options ) ? $kkce_e2e_options : array() ) );
 } elseif ( 'cleanup' === $kkce_e2e_command ) {
-	$kkce_e2e_options = isset( $args[1] ) ? json_decode( $args[1], true ) : array();
-	if ( is_array( $kkce_e2e_options ) && array_key_exists( 'locale', $kkce_e2e_options ) ) {
-		if ( null === $kkce_e2e_options['locale'] ) {
-			delete_user_meta( get_current_user_id(), 'locale' );
-		} elseif ( is_string( $kkce_e2e_options['locale'] ) ) {
-			update_user_meta( get_current_user_id(), 'locale', $kkce_e2e_options['locale'] );
-		}
-	}
 	echo wp_json_encode( array( 'deleted' => kkce_e2e_cleanup() ) );
 } else {
-	fwrite( STDERR, "Usage: fixtures.php create <name> [json] | cleanup [json]\n" );
+	fwrite( STDERR, "Usage: fixtures.php create <name> [json] | cleanup\n" );
 	exit( 1 );
 }

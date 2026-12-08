@@ -44,29 +44,20 @@ function lastJson( output ) {
  * Creates the data of a test: a feed and published items, all with the `kkce-e2e-` prefix.
  *
  * @param {string} name    Short name of the test (letters, digits, dashes).
- * @param {Object} options Feed and items, and optional administrator `locale`.
- * @return {{feed: number, slug: string, posts: number[], pages: number[], previous_locale?: string|null}} IDs and, when changed, the previous locale.
+ * @param {Object} options Feed and items.
+ * @return {{feed: number, slug: string, posts: number[], pages: number[]}} IDs.
  */
 function createFixtures( name, options = {} ) {
-	const args = [ 'eval-file', FIXTURES, 'create', name, JSON.stringify( options ) ];
-	if ( Object.prototype.hasOwnProperty.call( options, 'locale' ) ) {
-		args.unshift( '--user=admin' );
-	}
-	return lastJson( wp( args ) );
+	return lastJson( wp( [ 'eval-file', FIXTURES, 'create', name, JSON.stringify( options ) ] ) );
 }
 
 /**
  * Deletes every object of the suite (slugs that start with `kkce-e2e-`).
  *
- * @param {Object} options Optional administrator `locale` to restore; null removes the user override.
  * @return {number} Objects deleted.
  */
-function cleanupFixtures( options = {} ) {
-	const args = [ 'eval-file', FIXTURES, 'cleanup', JSON.stringify( options ) ];
-	if ( Object.prototype.hasOwnProperty.call( options, 'locale' ) ) {
-		args.unshift( '--user=admin' );
-	}
-	return lastJson( wp( args ) ).deleted;
+function cleanupFixtures() {
+	return lastJson( wp( [ 'eval-file', FIXTURES, 'cleanup' ] ) ).deleted;
 }
 
 module.exports = { wp, createFixtures, cleanupFixtures };

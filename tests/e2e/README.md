@@ -13,7 +13,7 @@ and `npx playwright install chromium`) and Docker Desktop running.
 
 ## Environment
 
-`.wp-env.e2etest.json` describes the development environment used by this suite: WordPress 7.1.4 and PHP 8.3
+`.wp-env.e2etest.json` describes the development environment used by this suite: WordPress 7.2 and PHP 8.3
 (fixed: change them on purpose), this folder mounted as the plugin, `WP_DEBUG` on with the log in the
 container. It answers at **http://localhost:8890**, user `admin`, password `password` (public defaults of
 wp-env, no real data). Local changes go in `.wp-env.e2etest.override.json` (ignored by Git). The integration
@@ -28,6 +28,17 @@ composer run env:stop     # stop; the data stays
 composer run env:destroy  # delete containers, database and volumes; the next start reinstalls WordPress
 composer run env:stop:all # stop this environment and the integration one
 ```
+
+After changing the WordPress version in `.wp-env.e2etest.json`, start the environment and migrate its
+existing database before running Playwright:
+
+```sh
+composer run env:start
+npx wp-env run --config=.wp-env.e2etest.json cli wp core update-db
+```
+
+This keeps the disposable test data and prevents the WordPress database-upgrade screen from blocking
+the admin-screen tests.
 
 ## Running
 
@@ -75,9 +86,7 @@ test.
 - **Data:** every test creates what it needs with `createFixtures( name, options )` and deletes it in
   `afterEach` with `cleanupFixtures()` (`support/wp.js`). The data is made by WP-CLI inside the container
   (`support/fixtures.php`): a feed with its post types and, if given, a saved mapping (`rows`), plus
-  published posts and pages by the administrator. Optional `locale` changes the administrator's language
-  and returns `previous_locale`; pass it to `cleanupFixtures( { locale: data.previous_locale } )` to
-  restore it during cleanup. This option avoids a separate WP-CLI startup. Every object has a slug that
+  published posts and pages by the administrator. Every object has a slug that
   starts with `kkce-e2e-`, and cleanup deletes only those objects. `wp( [ ... ] )` runs other WP-CLI commands.
 - **Editor:** `support/editor.js` opens a feed (`openFeed`), adds a row with a rule and a key (`addRow`),
   gives the preview (`preview`) and saves (`saveFeed`). Saving submits the form and waits for the server's

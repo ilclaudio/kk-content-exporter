@@ -94,7 +94,7 @@ file `tests/routes/routes.config.json` (ignored by Git). Details: [routes/README
 | Whitespace and conflict markers (`git diff --check` on every file) | No | Yes (`ci.yml`) | Yes (`ci.yml`) |
 | Release ZIP built and verified | No | Yes (`ci.yml`) | Yes (`ci.yml`) |
 | `npm audit` of the test tools (fails on high and critical) | No | Yes (`ci.yml`) | Yes (`ci.yml`) |
-| Integration (Docker), WordPress 7.1.4 and 6.4.14, without and with Polylang (its tests are skipped on 6.4) | No | Yes (`ci.yml`) | Yes (`ci.yml`) |
+| Integration (Docker), WordPress 7.2 and 6.4.14, without and with Polylang (its tests are skipped on 6.4) | No | Yes (`ci.yml`) | Yes (`ci.yml`) |
 | End-to-end | No | No | Yes (workflow *End-to-end tests*, `functional.yml`: *Run workflow*) |
 
 CI also validates Composer configuration and its lockfile before installation, and runs actionlint
@@ -107,8 +107,9 @@ and targets `dev`. Composer/npm minor and patch updates are grouped; major updat
 The configuration must be present on the default branch for scheduled updates to become active.
 
 The npm overrides keep vulnerable transitive dependencies on patched versions without changing the
-selected wp-env release. In particular, cross-spawn 7.1.0, ws 8.23.0 and isomorphic-git 1.38.8 address
-the dependency audit findings of 2026-12-03. Recheck the overrides when updating their parent packages;
+selected wp-env release. The current pins include cross-spawn 7.1.1, ws 8.23.0 and isomorphic-git 1.38.8;
+the lockfile also selects minimatch 11.0.11. The cross-spawn and minimatch patches address the additional
+dependency audit findings checked on 2026-12-08. Recheck the overrides when updating their parent packages;
 run `npm audit --audit-level=high`, integration and E2E after changing the test tools. Avoid an automatic
 `npm audit fix --force` downgrade of wp-env solely to satisfy the audit.
 

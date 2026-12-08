@@ -22,7 +22,6 @@
 	<exclude-pattern>*/.codex-tmp/*</exclude-pattern>
 	<exclude-pattern>*/.composer-cache/*</exclude-pattern>
 	<exclude-pattern>*/.composer-home/*</exclude-pattern>
-	<exclude-pattern>*/languages/*</exclude-pattern>
 	<!-- Development-only tooling (command-line scripts and test suites): never loaded by WordPress, never shipped. -->
 	<exclude-pattern>*/tests/*</exclude-pattern>
 	<exclude-pattern>*/bin/*</exclude-pattern>

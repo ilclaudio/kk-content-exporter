@@ -26,30 +26,13 @@ else
 		exit 0
 	fi
 
-	# Compiled translation catalogues are binary-like: skip them.
-	is_generated_file() {
-		case "$1" in
-			languages/*.mo) return 0 ;;
-		esac
-		return 1
-	}
-
 	added_lines="$(printf '%s\n' "$diff_output" | awk '
-		/^\+\+\+ / {
-			file = $2
-			sub(/^b\//, "", file)
-			next
-		}
+		/^\+\+\+ / { next }
 		/^\+/ {
 			sub(/^\+/, "", $0)
-			print file "\t" $0
+			print
 		}
-	' | while IFS="$(printf '\t')" read -r file line; do
-		if is_generated_file "$file"; then
-			continue
-		fi
-		printf '%s\n' "$line"
-	done)"
+	')"
 fi
 
 if [ -z "$added_lines" ]; then

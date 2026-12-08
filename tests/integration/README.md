@@ -4,7 +4,7 @@ Tests that need a real WordPress: hooks firing, post types and meta, capabilitie
 routes, translations. They run on the WordPress PHPUnit test framework and on a **dedicated, empty
 database `kkce_wordpress_test`**, which the framework empties at every run.
 
-They run only in Docker, in the wp-env test environment: WordPress 7.1.4 with PHP 8.3, its own MySQL
+They run only in Docker, in the wp-env test environment: WordPress 7.2 with PHP 8.3, its own MySQL
 server and database. The tools to install are in the root [`README.md`](../../README.md) (*Development
 setup*).
 

@@ -1298,20 +1298,22 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 	/**
 	 * Free texts of a mapping in use: a template with a script, a fixed value with `&`, a text to match and a
 	 * fixed output of a lookup table.
+	 * External scripts without inline text and unknown tags keep the expectations independent of whether
+	 * WordPress also removes script contents, which differs between the supported versions.
 	 *
 	 * @return string JSON text.
 	 */
 	private function free_texts_json(): string {
 		return $this->mapping_json(
 			array(
-				array( 'key' => 'html', 'kind' => 'template', 'type' => 'html', 'templates' => array( '*' => '<script>alert(1)</script><b>{core.title}</b>' ) ),
+				array( 'key' => 'html', 'kind' => 'template', 'type' => 'html', 'templates' => array( '*' => '<script src="https://example.org/unsafe.js"></script><b>{core.title}</b>' ) ),
 				array( 'key' => 'fixed', 'kind' => 'fixed', 'type' => 'string', 'values' => array( '*' => 'R&D <img src=x onerror=alert(1)>' ) ),
 				array(
 					'key'    => 'look',
 					'kind'   => 'lookup',
 					'type'   => 'string',
 					'inputs' => array( '*' => 'core.slug' ),
-					'cases'  => array( array( 'match' => '<script>a</script>', 'output' => array( 'fixed' => '<em>b</em><script>c</script>' ) ) ),
+					'cases'  => array( array( 'match' => '<notallowed>a</notallowed>', 'output' => array( 'fixed' => '<em>b</em><script src="https://example.org/unsafe.js"></script>' ) ) ),
 				),
 			)
 		);
@@ -1328,9 +1330,9 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 		$this->submit( $feed, $this->fields( array( 'mapping' => $this->free_texts_json() ) ) );
 
 		$rows = Feed_Meta::mapping( $feed )['rows'];
-		$this->assertSame( '<script>alert(1)</script><b>{core.title}</b>', $rows[0]['templates']['*'] );
+		$this->assertSame( '<script src="https://example.org/unsafe.js"></script><b>{core.title}</b>', $rows[0]['templates']['*'] );
 		$this->assertSame( 'R&D <img src=x onerror=alert(1)>', $rows[1]['values']['*'] );
-		$this->assertSame( '<script>a</script>', $rows[2]['cases'][0]['match'] );
+		$this->assertSame( '<notallowed>a</notallowed>', $rows[2]['cases'][0]['match'] );
 	}
 
 	/**
@@ -1344,15 +1346,16 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 		$this->submit( $feed, $this->fields( array( 'mapping' => $this->free_texts_json() ) ) );
 
 		$rows = Feed_Meta::mapping( $feed )['rows'];
-		$this->assertSame( 'alert(1)<b>{core.title}</b>', $rows[0]['templates']['*'] );
+		$this->assertCount( 3, $rows );
+		$this->assertSame( '<b>{core.title}</b>', $rows[0]['templates']['*'] );
 		$this->assertSame( 'R&amp;D <img src="x">', $rows[1]['values']['*'] );
 		$this->assertSame( 'a', $rows[2]['cases'][0]['match'] );
-		$this->assertSame( '<em>b</em>c', $rows[2]['cases'][0]['output']['fixed'] );
+		$this->assertSame( '<em>b</em>', $rows[2]['cases'][0]['output']['fixed'] );
 		$this->assertFalse( $this->refused( $feed ) );
 
 		// Written without the editor, the meta is sanitized by its own callback.
 		update_post_meta( $feed, Feed_Meta::META_MAPPING, wp_slash( $this->free_texts_json() ) );
-		$this->assertSame( 'alert(1)<b>{core.title}</b>', Feed_Meta::mapping( $feed )['rows'][0]['templates']['*'] );
+		$this->assertSame( '<b>{core.title}</b>', Feed_Meta::mapping( $feed )['rows'][0]['templates']['*'] );
 	}
 
 	/**
@@ -1427,7 +1430,7 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 			'inputs' => array( '*' => 'core.slug' ),
 			'cases'  => array(
 				array( 'match' => 'a', 'output' => array( 'fixed' => 'x' ) ),
-				array( 'match' => '<script>a</script>', 'output' => array( 'fixed' => 'y' ) ),
+				array( 'match' => '<notallowed>a</notallowed>', 'output' => array( 'fixed' => 'y' ) ),
 			),
 		);
 		$this->submit( $feed, $this->fields( array( 'mapping' => $this->mapping_json( array( $lookup ) ) ) ) );
