@@ -1461,7 +1461,9 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 		$this->assertSame( array( 'R&D', 'x < 5' ), $saved[1]['matches'] );
 		$this->assertSame( 'bold', $saved[1]['then']['fixed'], 'A tag typed as entities does not come back as a tag.' );
 		$this->assertSame( 'https://example.org/?a=1&b=2', $saved[2]['values']['*'] );
-		$this->assertSame( 'R&amp;D <em>x</em>', $saved[3]['values']['*'], 'HTML texts still go through wp_kses_post().' );
+		// HTML texts still go through wp_kses_post(): the script tags go (before WordPress 7 their content stays as text).
+		$this->assertStringStartsWith( 'R&amp;D <em>x</em>', $saved[3]['values']['*'] );
+		$this->assertStringNotContainsString( '<script', $saved[3]['values']['*'] );
 	}
 
 	/**

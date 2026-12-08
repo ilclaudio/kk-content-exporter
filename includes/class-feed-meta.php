@@ -253,6 +253,10 @@ final class Feed_Meta {
 	 * @return string
 	 */
 	private static function sanitize_plain_text( string $text ): string {
+		// Scripts and styles go with their content, as in wp_strip_all_tags(): kses keeps it as text before
+		// WordPress 7, so the result would depend on the version.
+		$text = (string) preg_replace( '@<(script|style)[^>]*?>.*?</\1>@si', '', $text );
+
 		for ( $round = 0; $round < 5; $round++ ) {
 			$plain = wp_specialchars_decode( wp_kses( $text, 'strip' ), ENT_QUOTES );
 			if ( $plain === $text ) {
