@@ -384,6 +384,27 @@ class KKCE_Feed_Form_Unit_Test extends KKCE_Unit_Test_Case {
 	}
 
 	/**
+	 * When the status sent is refused but the enabled feed cannot stay enabled, it is saved disabled and the
+	 * error says why (`incomplete`, `no_rows`), never that the previous status was kept.
+	 */
+	public function test_a_refused_status_of_a_feed_that_cannot_stay_enabled_says_why() {
+		$current = array( 'active' => true ) + $this->context()['current'];
+
+		$incomplete = array( 'post_types' => array() ) + $current;
+		$result     = Feed_Form::process( $this->input( array( 'active' => null, 'post_types' => array() ) ), $this->context( array( 'current' => $incomplete ) ) );
+		$this->assertFalse( $result['values']['active'] );
+		$this->assertSame( 'incomplete', $result['errors']['active'] );
+
+		$result = Feed_Form::require_rows( Feed_Form::process( $this->input( array( 'active' => null ) ), $this->context( array( 'current' => $current ) ) ), false );
+		$this->assertFalse( $result['values']['active'] );
+		$this->assertSame( 'no_rows', $result['errors']['active'] );
+
+		$result = Feed_Form::require_rows( Feed_Form::process( $this->input( array( 'active' => null ) ), $this->context( array( 'current' => $current ) ) ), true );
+		$this->assertTrue( $result['values']['active'], 'With rows the kept status stays.' );
+		$this->assertSame( 'not_allowed', $result['errors']['active'] );
+	}
+
+	/**
 	 * When the new slug is refused and the current one is used by another feed (for example after a
 	 * restore from the trash), the feed cannot be active.
 	 */

@@ -48,10 +48,11 @@ final class Admin_Routes {
 
 	/**
 	 * Allowed form of a post type key in the requests (the keys WordPress accepts, up to 20 characters).
-	 * The pattern ends with `\z`, not `$`: WordPress checks it with `preg_match()`, where `$` also matches
-	 * before a final line break.
+	 * The pattern does not end with `$`: WordPress checks it with `preg_match()`, where `$` also matches before
+	 * a final line break. `(?![\s\S])` (nothing after) is read the same way by PHP and by the JSON Schema clients
+	 * of the published schema (ECMA-262), unlike the PHP-only `\z`.
 	 */
-	private const POST_TYPE_PATTERN = '^[a-z0-9_-]{1,20}\z';
+	private const POST_TYPE_PATTERN = '^[a-z0-9_-]{1,20}(?![\s\S])';
 
 	/**
 	 * Most post types accepted in one request.

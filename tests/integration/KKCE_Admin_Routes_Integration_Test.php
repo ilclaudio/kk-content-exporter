@@ -754,6 +754,30 @@ class KKCE_Admin_Routes_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The patterns published in the schema of the routes use only the syntax that PHP (PCRE, used by WordPress)
+	 * and JSON Schema clients (ECMA-262) read the same way: no PCRE-only anchors such as `\A`, `\z`, `\Z`.
+	 */
+	public function test_the_published_patterns_are_portable() {
+		$routes   = rest_get_server()->get_routes( Admin_Routes::NAMESPACE );
+		$patterns = array();
+		foreach ( array( 'catalog', 'preview', 'items' ) as $route ) {
+			array_walk_recursive(
+				$routes[ '/' . Admin_Routes::NAMESPACE . '/' . $route ],
+				static function ( $value, $key ) use ( &$patterns, $route ) {
+					if ( 'pattern' === $key ) {
+						$patterns[] = array( $route, $value );
+					}
+				}
+			);
+		}
+
+		$this->assertNotEmpty( $patterns );
+		foreach ( $patterns as list( $route, $pattern ) ) {
+			$this->assertDoesNotMatchRegularExpression( '/\\\\[AzZG]/', $pattern, $route );
+		}
+	}
+
+	/**
 	 * Post type values that must not pass the pattern.
 	 *
 	 * @return array<string, array{0: mixed}>

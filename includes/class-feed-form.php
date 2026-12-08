@@ -100,7 +100,8 @@ final class Feed_Form {
 		}
 
 		// The status is a checkbox: true when checked, false when not sent. Null means it was sent with another value:
-		// refused, never read as on or off, so the current status is kept (and checked again below).
+		// refused, never read as on or off, so the current status is kept (and checked again below). When the feed
+		// cannot stay enabled, the error says why it was disabled instead of saying that the status was kept.
 		$active = $input['active'];
 		if ( null === $active ) {
 			$errors['active'] = Feed_Validator::ERROR_NOT_ALLOWED;
@@ -112,7 +113,7 @@ final class Feed_Form {
 			if ( $slug_usable && array() !== $values['post_types'] ) {
 				$values['active'] = true;
 			} else {
-				$errors['active'] ??= self::ERROR_INCOMPLETE;
+				$errors['active'] = self::ERROR_INCOMPLETE;
 			}
 		}
 
