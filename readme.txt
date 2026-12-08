@@ -162,3 +162,4 @@ It works on a single site. Network activation is not supported in this version: 
 
 = 1.0.3 =
 * First public release.
+* Stricter configuration validation and clearer notices for disabled feeds.

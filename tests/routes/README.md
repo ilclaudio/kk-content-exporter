@@ -45,6 +45,23 @@ authentication and never printed. Exit code 0 when no request failed.
 It sends every request of the collection, including the two `POST` requests of *Route and methods* and
 *Errors*: they change nothing on the site. Use it only on development sites.
 
+## Coverage and limitations
+
+The runner checks HTTP status codes only. It displays WordPress error codes but does not assert them,
+validate JSON data or headers, compare public and authenticated responses, or check pagination totals
+and ordering. A passing run is a status smoke check, not a complete API regression test.
+
+The collection assumes the date filters are enabled and `max_per_page` is 100: the request above the
+maximum uses a fixed value of 101. If the configured maximum changes, adjust that request in your local
+collection as well as `max_per_page`. The authorized Application Password request currently accepts
+either 200 or 403; confirm that it returns 200 when the user has `kkce_read_export`.
+
+Requests with empty variables are skipped. In particular, successful language-filter requests need
+`language`, and authenticated requests need the relevant credentials. Check the skipped count before
+treating a run as complete. Use the integration suite for assertions on the API contract.
+
+## Troubleshooting
+
 A `FAIL` with `404 kkce_feed_not_found` usually means that a feed of the configuration does not exist or is
 not published and enabled; a `401 kkce_authentication_required` on *Authenticated feed, Application
 Password* means that WordPress did not accept the credentials (check that `wp_user` is the username).

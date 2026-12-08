@@ -17,7 +17,8 @@ importer guidance, see [`Reading a feed`](docs/reading-a-feed.md).
 
 ## Project status
 
-Version 1.0.2 is being prepared for the WordPress.org Plugin Directory review.
+Version 1.0.3 is in development for the WordPress.org Plugin Directory review. The plugin has not
+been published in the directory yet.
 
 ## Requirements
 
@@ -125,6 +126,7 @@ E2E tests have a separate manual workflow; Dependabot proposes monthly tool upda
 
 Test setup, isolated Docker environments and commands: [`tests/README.md`](tests/README.md).
 Manual API checks: [`tests/routes/README.md`](tests/routes/README.md).
+The route runner checks HTTP statuses only; it does not validate response bodies or headers.
 
 ## Release
 

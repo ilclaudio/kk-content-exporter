@@ -6,25 +6,21 @@ follows [Semantic Versioning](https://semver.org/). The version of the first ent
 `VERSION.txt`, the plugin header, `KKCE_VERSION` and the `Stable tag` of `readme.txt`
 (checked by `KKCE_Release_Version_Unit_Test`).
 
-Allowed TAGS: Added, Changed, Deprecated, Removed, Fixed, Security.
-
-
 ## [1.0.3] - Unreleased
 ### Changed
-- Development: integration and end-to-end environments use WordPress 7.2; CI also checks the minimum WordPress 6.4.
+- Development: test environments use WordPress 7.2; CI also checks WordPress 6.4.
+### Fixed
+- The feed editor explains why an incomplete feed was disabled.
 ### Security
-- Development: update cross-spawn and minimatch to patched versions after dependency audit findings.
-- The options of a mapping row accept only their known names with a true or false value; anything else is refused.
-- The feed editor and the guide check submitted values as they are, refusing a wrong value instead of cleaning it into a valid one.
-- A settings switch saved with a wrong value keeps its previous value and shows an error, instead of being turned off.
-- A malformed source post type stored for a feed is ignored instead of being turned into a real post type.
-- The admin routes of the editor refuse a post type name followed by a line break.
+- Reject invalid mapping options, editor values and source post types without repairing them.
+- Invalid settings switches keep their previous values and report an error.
+- Development: update vulnerable test dependencies.
 
 ## [1.0.2] - 2026-12-03
 ### Security
-- A mapping refused on save is no longer kept as a draft: only its errors are kept and shown, and the saved mapping stays.
-- Free texts of a mapping (values, templates, texts to match) are sanitized with `wp_kses_post()` for users without `unfiltered_html`, as the content of posts.
-- A damaged settings option keeps the feeds closed (not served, authentication required) instead of restoring the defaults.
+- Refused mappings leave the saved configuration unchanged; only errors are retained.
+- Sanitize mapping text for users without permission to post unfiltered HTML.
+- Damaged settings disable feeds and require authentication.
 
 ## [1.0.1] - 2026-11-28
 ### Fixed
