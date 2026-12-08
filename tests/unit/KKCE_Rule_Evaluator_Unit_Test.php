@@ -534,7 +534,7 @@ class KKCE_Rule_Evaluator_Unit_Test extends KKCE_Unit_Test_Case {
 				'number'   => 1234567,
 				'html'     => '<p>Long text here</p>',
 			),
-			Rule_Evaluator::evaluate_mapping( $mapping, 'post', $reader )
+			Rule_Evaluator::evaluate_mapping( $mapping, 'post', $reader, $this->declared( array( 'core.content' => 'html' ) ) )
 		);
 	}
 
@@ -558,6 +558,113 @@ class KKCE_Rule_Evaluator_Unit_Test extends KKCE_Unit_Test_Case {
 				'text' => 'Hello & welcome',
 				'html' => '<b><p>Hello &amp; welcome</p></b>',
 				'auto' => 'Hello & welcome',
+			),
+			Rule_Evaluator::evaluate_mapping( $mapping, 'post', $reader, $declared )
+		);
+	}
+
+	/**
+	 * Hostile values of text sources: a term name, a meta value made to leave an attribute, a title.
+	 *
+	 * @return array{0: callable, 1: callable}
+	 */
+	private function hostile_sources(): array {
+		return array(
+			$this->reader(
+				array(
+					'taxonomy.post_tag.first' => '<img src=x onerror=alert(1)>',
+					'meta.t'                  => '" onmouseover="alert(1)',
+					'core.title'              => 'Rock & <b>roll</b>',
+					'core.content'            => '<p class="intro">Hello &amp; welcome</p>',
+					'core.date'               => '2026-07-01 08:30:00',
+				)
+			),
+			$this->declared(
+				array(
+					'taxonomy.post_tag.first' => 'string',
+					'meta.t'                  => 'string',
+					'core.title'              => 'string',
+					'core.content'            => 'html',
+					'core.date'               => 'datetime',
+				)
+			),
+		);
+	}
+
+	/**
+	 * An HTML template escapes the values of text sources for any position (text or quoted attribute); a
+	 * source declared HTML, the text of the template and its literal fallbacks stay as they are. A text
+	 * template is not escaped: its tags are removed from the whole result.
+	 */
+	public function test_an_html_template_escapes_the_values_of_text_sources() {
+		[ $reader, $declared ] = $this->hostile_sources();
+		$mapping               = array(
+			'version' => 1,
+			'rows'    => array(
+				$this->template( '<p title="{meta.t}">{taxonomy.post_tag.first}</p>', array( 'key' => 'tag', 'type' => 'html' ) ),
+				$this->template( '<h2>{core.title}</h2>{core.content}<i>{meta.none|"<b>n.d.</b>"}</i> {core.date}', array( 'key' => 'mixed', 'type' => 'html' ) ),
+				$this->template( '<h2>{core.title}</h2>', array( 'key' => 'text' ) ),
+			),
+		);
+
+		$this->assertSame(
+			array(
+				'tag'   => '<p title="&quot; onmouseover=&quot;alert(1)">&lt;img src=x onerror=alert(1)&gt;</p>',
+				'mixed' => '<h2>Rock &amp; &lt;b&gt;roll&lt;/b&gt;</h2><p class="intro">Hello &amp; welcome</p><i><b>n.d.</b></i> 2026-07-01T08:30:00Z',
+				'text'  => 'Rock & roll',
+			),
+			Rule_Evaluator::evaluate_mapping( $mapping, 'post', $reader, $declared )
+		);
+	}
+
+	/**
+	 * A `field`, `lookup` or `condition` row of type HTML escapes the value of a text source (also the input
+	 * given as it is); sources declared HTML and fixed values stay as they are, and other output types are
+	 * not escaped. A source of unknown type counts as text.
+	 */
+	public function test_html_rows_escape_the_values_of_text_sources() {
+		[ $reader, $declared ] = $this->hostile_sources();
+		$lookup                = array(
+			'kind'    => 'lookup',
+			'type'    => 'html',
+			'inputs'  => array( '*' => 'meta.t' ),
+			'cases'   => array( array( 'match' => 'x', 'output' => array( 'fixed' => '<b>x</b>' ) ) ),
+		);
+		$mapping               = array(
+			'version' => 1,
+			'rows'    => array(
+				$this->field( array( 'taxonomy.post_tag.first' ), array( 'key' => 'field', 'type' => 'html' ) ),
+				$this->field( array( 'meta.none', 'core.content' ), array( 'key' => 'content', 'type' => 'html' ) ),
+				$this->field( array( 'core.title' ), array( 'key' => 'text', 'type' => 'string' ) ),
+				$this->field( array( 'meta.unknown_type' ), array( 'key' => 'unknown', 'type' => 'html' ) ),
+				array_merge( $lookup, array( 'key' => 'lookup_source', 'default' => array( 'source' => 'core.title' ) ) ),
+				array_merge( $lookup, array( 'key' => 'lookup_input', 'default' => array( 'input' => true ) ) ),
+				array_merge( $lookup, array( 'key' => 'lookup_fixed', 'inputs' => array( '*' => 'meta.x' ) ) ),
+				array_merge( $lookup, array( 'key' => 'lookup_compared', 'inputs' => array( '*' => 'core.title' ), 'cases' => array( array( 'match' => 'Rock & <b>roll</b>', 'output' => array( 'fixed' => 'matched' ) ) ) ) ),
+				$this->condition( 'not_empty', null, array( 'key' => 'condition', 'type' => 'html', 'inputs' => array( '*' => 'core.title' ), 'then' => array( 'input' => true ) ) ),
+				$this->condition( 'not_empty', null, array( 'key' => 'condition_html', 'type' => 'html', 'then' => array( 'source' => 'core.content' ) ) ),
+			),
+		);
+		$reader = static function ( string $source ) use ( $reader ) {
+			return match ( $source ) {
+				'meta.unknown_type' => '<i>x</i>',
+				'meta.x'            => 'x',
+				default             => $reader( $source ),
+			};
+		};
+
+		$this->assertSame(
+			array(
+				'field'          => '&lt;img src=x onerror=alert(1)&gt;',
+				'content'        => '<p class="intro">Hello &amp; welcome</p>',
+				'text'           => 'Rock & roll',
+				'unknown'        => '&lt;i&gt;x&lt;/i&gt;',
+				'lookup_source'  => 'Rock &amp; &lt;b&gt;roll&lt;/b&gt;',
+				'lookup_input'   => '&quot; onmouseover=&quot;alert(1)',
+				'lookup_fixed'   => '<b>x</b>',
+				'lookup_compared' => 'matched',
+				'condition'      => 'Rock &amp; &lt;b&gt;roll&lt;/b&gt;',
+				'condition_html' => '<p class="intro">Hello &amp; welcome</p>',
 			),
 			Rule_Evaluator::evaluate_mapping( $mapping, 'post', $reader, $declared )
 		);

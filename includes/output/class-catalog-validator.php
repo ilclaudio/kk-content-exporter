@@ -22,8 +22,8 @@ defined( 'ABSPATH' ) || exit;
  *   use any source of the feed. An entry for a post type that the feed no longer reads is kept and not checked;
  * - a list cannot be the input of a lookup table, nor of a condition that compares texts (`equals`,
  *   `not_equals`, `one_of`);
- * - an option turned on (a value that is not empty: `false`, `0`, `"0"` and `""` are off) must be accepted by a
- *   source of the row; the options of a row with an entry that is not checked are not checked either.
+ * - an option turned on (`true`; names and boolean values are checked by Mapping_Validator) must be accepted
+ *   by a source in an active scope of the row; entries for unread post types do not contribute options.
  * - the saved form of the mapping (`\uXXXX` for the characters that are not ASCII, as `wp_json_encode()`
  *   writes it) must stay within `Mapping::MAX_BYTES`, otherwise the meta sanitizer would store nothing.
  *
@@ -195,7 +195,7 @@ final class Catalog_Validator {
 	}
 
 	/**
-	 * Whether every option turned on in a `field` row is accepted by one of its sources.
+	 * Whether every option turned on in a `field` row is accepted by a source in an active scope.
 	 *
 	 * @param array<string, mixed> $row     Row in canonical form.
 	 * @param Catalog              $catalog Catalog of the feed.
@@ -205,8 +205,8 @@ final class Catalog_Validator {
 		$accepted = array();
 		foreach ( Mapping::row_sources( $row ) as list( , $scope, $source ) ) {
 			if ( null === $catalog->types_for( $source, $scope ) ) {
-				// An entry for a post type the feed no longer reads is not checked: its options are not either.
-				return true;
+				// Ignore the unread scope without skipping the checks of the active sources.
+				continue;
 			}
 			$accepted = array_merge( $accepted, $catalog->options_for( $source ) );
 		}

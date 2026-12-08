@@ -64,7 +64,8 @@ final class Settings_Page {
 		add_submenu_page(
 			'edit.php?post_type=' . Feed_Post_Type::POST_TYPE,
 			__( 'Content Exporter settings', 'kk-content-exporter' ),
-			__( 'Settings', 'kk-content-exporter' ),
+			// The menu prints its title as it is; WordPress escapes the page title itself.
+			esc_html__( 'Settings', 'kk-content-exporter' ),
 			self::CAPABILITY,
 			self::MENU_SLUG,
 			array( self::class, 'render_page' )
@@ -140,7 +141,8 @@ final class Settings_Page {
 		foreach ( $fields as $key => $field ) {
 			add_settings_field(
 				'kkce_setting_' . $key,
-				$field['title'],
+				// do_settings_fields() prints the title as it is; the copy in the arguments is escaped where it is printed.
+				esc_html( $field['title'] ),
 				array( self::class, 'render_field' ),
 				self::MENU_SLUG,
 				self::SECTION,

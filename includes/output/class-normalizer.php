@@ -40,6 +40,16 @@ final class Normalizer {
 	public const ERROR_NOT_CONVERTIBLE = 'not_convertible';
 
 	/**
+	 * First Unix timestamp written as a date: 0001-01-01T00:00:00Z.
+	 */
+	private const FIRST_TIMESTAMP = -62135596800;
+
+	/**
+	 * Last Unix timestamp written as a date: 9999-12-31T23:59:59Z.
+	 */
+	private const LAST_TIMESTAMP = 253402300799;
+
+	/**
 	 * Words accepted as booleans.
 	 */
 	private const BOOLEANS = array(
@@ -161,7 +171,8 @@ final class Normalizer {
 		}
 
 		if ( is_string( $value ) ) {
-			return html_entity_decode( self::strip_tags( $value ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+			$text = self::strip_tags( $value );
+			return null === $text ? null : html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 		}
 
 		if ( is_array( $value ) && Arrays::is_list( $value ) ) {
@@ -184,15 +195,28 @@ final class Normalizer {
 	 * Text without HTML tags, as `wp_strip_all_tags()` does: `script` and `style` elements go with their
 	 * content, then every tag. A `<` that does not open a tag (`a <3 b`) stays.
 	 *
+	 * The removal is repeated until the text no longer changes, so a tag rebuilt by removing the tags inside it
+	 * (`<<b></b>img …>`) goes too. The quantifiers are possessive, so a long `<` that is never closed does not
+	 * exhaust the stack of PCRE; if a removal fails anyway, the result is null, never an empty text.
+	 *
 	 * @param string $html Text.
-	 * @return string
+	 * @return string|null The text, or null when a removal failed.
 	 */
-	private static function strip_tags( string $html ): string {
-		$text = (string) preg_replace( '@<(script|style)[^>]*?>.*?</\1>@si', '', $html );
+	private static function strip_tags( string $html ): ?string {
+		$text = $html;
+		do {
+			$before = $text;
+			$text   = preg_replace( '@<(script|style)[^>]*?>.*?</\1>@si', '', $text );
 
-		// A tag starts with a letter, not whitespace or a comparison operand. Quoted attributes may
-		// themselves contain `>`; comments are removed as a whole.
-		return (string) preg_replace( '~<!--[\s\S]*?(?:-->|$)|</?[a-z][a-z0-9:-]*(?=[\s/>])(?:[^\s\'"<>]|\s|"[^"]*"|\'[^\']*\')*>~i', '', $text );
+			// A tag starts with a letter, not whitespace or a comparison operand. Quoted attributes may
+			// themselves contain `>`; comments are removed as a whole.
+			$text = null === $text ? null : preg_replace( '~<!--[\s\S]*?(?:-->|$)|</?[a-z][a-z0-9:-]*+(?=[\s/>])(?:[^\s\'"<>]++|\s++|"[^"]*+"|\'[^\']*+\')*+>~i', '', $text );
+			if ( null === $text ) {
+				return null;
+			}
+		} while ( $text !== $before );
+
+		return $text;
 	}
 
 	/**
@@ -281,6 +305,11 @@ final class Normalizer {
 		$utc = new DateTimeZone( 'UTC' );
 
 		if ( is_int( $value ) ) {
+			// A timestamp outside the years 1 to 9999 cannot be written as an ISO 8601 date.
+			if ( $value < self::FIRST_TIMESTAMP || $value > self::LAST_TIMESTAMP ) {
+				return null;
+			}
+
 			return ( new DateTimeImmutable( '@' . $value ) )->setTimezone( $utc )->format( 'Y-m-d\TH:i:s\Z' );
 		}
 
@@ -331,6 +360,9 @@ final class Normalizer {
 	/**
 	 * Absolute http or https URL.
 	 *
+	 * International hosts stay in Unicode (IRI form); path, query and fragment bytes outside the URI
+	 * character set are percent-encoded. Existing escapes and reserved separators stay unchanged.
+	 *
 	 * @param mixed  $value  Value.
 	 * @param string $origin Origin of the site.
 	 * @return string|null The URL, or null when the value cannot be converted.
@@ -340,7 +372,7 @@ final class Normalizer {
 			return null;
 		}
 
-		$url = trim( $value );
+		$url = trim( $value, ' ' );
 		if ( str_starts_with( $url, '/' ) && ! str_starts_with( $url, '//' ) ) {
 			if ( '' === $origin ) {
 				return null;
@@ -348,11 +380,23 @@ final class Normalizer {
 			$url = rtrim( $origin, '/' ) . $url;
 		}
 
-		if ( 1 !== preg_match( '#\Ahttps?://#i', $url ) || false === filter_var( $url, FILTER_VALIDATE_URL ) ) {
+		if ( ! mb_check_encoding( $url, 'UTF-8' ) || 1 === preg_match( '/[\p{Cc}\p{Cf}<>"]/u', $url ) || str_contains( $url, '\\' ) || 1 === preg_match( '/%(?![0-9a-f]{2})/i', $url ) ) {
 			return null;
 		}
 
-		return $url;
+		if ( 1 !== preg_match( '#\A(https?://)([^/?\#]+)(.*)\z#i', $url, $parts ) || 1 === preg_match( '/[\p{C}\p{Z}]/u', $parts[2] ) ) {
+			return null;
+		}
+
+		// FILTER_VALIDATE_URL accepts ASCII only. Project Unicode authority characters for its structural
+		// check, retaining the actual international host in the output; this is not DNS or IDNA validation.
+		$authority = (string) preg_replace( '/[^\x00-\x7F]/u', 'a', $parts[2] );
+		$tail      = (string) preg_replace_callback( '/[^\x21-\x7E]|[{}|^`]/', static fn( array $character ): string => rawurlencode( $character[0] ), $parts[3] );
+		if ( false === filter_var( $parts[1] . $authority . $tail, FILTER_VALIDATE_URL ) ) {
+			return null;
+		}
+
+		return $parts[1] . $parts[2] . $tail;
 	}
 
 	/**

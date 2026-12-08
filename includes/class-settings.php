@@ -173,7 +173,8 @@ final class Settings {
 		$result = self::process( $input, self::get() );
 
 		foreach ( $result['errors'] as $field => $code ) {
-			add_settings_error( self::OPTION, 'kkce_' . $field, self::error_message( $field, $code ), 'error' );
+			// settings_errors() prints the message as it is: the translated text is escaped here.
+			add_settings_error( self::OPTION, 'kkce_' . $field, esc_html( self::error_message( $field, $code ) ), 'error' );
 		}
 
 		return $result['values'];

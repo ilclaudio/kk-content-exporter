@@ -394,6 +394,8 @@ class KKCE_Mapping_Validator_Unit_Test extends KKCE_Unit_Test_Case {
 			'null value'    => array( array( '*' => null ), 'format' ),
 			'list value'    => array( array( '*' => array( 'it' ) ), 'format' ),
 			'text too long' => array( array( '*' => str_repeat( 'a', 1001 ) ), 'too_long' ),
+			'infinite'      => array( array( '*' => INF ), 'format' ),
+			'not a number'  => array( array( '*' => NAN ), 'format' ),
 		);
 		foreach ( $cases as $label => $case ) {
 			$this->assertSame(
@@ -938,6 +940,7 @@ class KKCE_Mapping_Validator_Unit_Test extends KKCE_Unit_Test_Case {
 			'fixed not scalar'   => array( array( array( 'match' => 'a', 'output' => array( 'fixed' => array( 'x' ) ) ) ), 'format' ),
 			'fixed null'         => array( array( array( 'match' => 'a', 'output' => array( 'fixed' => null ) ) ), 'format' ),
 			'fixed too long'     => array( array( array( 'match' => 'a', 'output' => array( 'fixed' => str_repeat( 'a', 1001 ) ) ) ), 'too_long' ),
+			'fixed infinite'     => array( array( array( 'match' => 'a', 'output' => array( 'fixed' => -INF ) ) ), 'format' ),
 			'bad source'         => array( array( array( 'match' => 'a', 'output' => array( 'source' => 'title' ) ) ), 'format' ),
 			'unknown group'      => array( array( array( 'match' => 'a', 'output' => array( 'source' => 'other.title' ) ) ), 'unknown' ),
 		);

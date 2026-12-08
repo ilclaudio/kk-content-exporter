@@ -36,6 +36,10 @@ defined( 'ABSPATH' ) || exit;
  *   `else` output follows (missing: no value; fixed, source or the input as it is);
  * - any other kind (unknown, or of a later phase) has no value.
  *
+ * In a row of type HTML, a text read from a source that is not declared HTML is escaped (`escaper()`), so a
+ * title, a term or a custom field stays text in the HTML; the inputs of a lookup or a condition are compared
+ * before escaping.
+ *
  * A sensitive source that the row does not confirm is never read, also when the mapping did not go
  * through the validator (an imported or damaged one). Values come from a function given by the caller:
  * it receives the source and the options of the row (`shortcodes`, `raw`),
@@ -62,13 +66,38 @@ final class Rule_Evaluator {
 	 * @phpstan-param callable(string, array<mixed>): mixed $read
 	 */
 	public static function evaluate( array $row, string $post_type, callable $read, ?callable $declared = null, string $origin = '' ): array {
+		// In a row of type HTML a text read from a source is escaped, so it stays text wherever the consumer
+		// puts the HTML (decision of 2026-12-08). Sources declared HTML (content, excerpt), fixed values and
+		// the text of a template are written by the administrator or are already HTML: they stay as they are.
+		// The inputs of a lookup or a condition are compared as they are: only what is written is escaped.
+		$escape = 'html' === ( $row['type'] ?? null ) ? self::escaper( $declared ) : null;
+		$write  = null === $escape ? $read : static fn( string $source, array $options ) => $escape( $read( $source, $options ), $source );
+
 		return match ( $row['kind'] ?? null ) {
-			'field'    => self::field( $row, $post_type, $read ),
+			'field'    => self::field( $row, $post_type, $write ),
 			'fixed'    => self::fixed( $row, $post_type ),
-			'template' => self::template( $row, $post_type, $read, $declared, $origin ),
-			'lookup'    => self::lookup( $row, $post_type, $read, $declared, $origin ),
-			'condition' => self::condition( $row, $post_type, $read, $declared, $origin ),
+			'template' => self::template( $row, $post_type, $write, $declared, $origin ),
+			'lookup'    => self::lookup( $row, $post_type, $read, $declared, $origin, $write, $escape ),
+			'condition' => self::condition( $row, $post_type, $read, $declared, $origin, $write, $escape ),
 			default    => self::absent(),
+		};
+	}
+
+	/**
+	 * Escaping of a row of type HTML: a text of a source not declared HTML (an unknown type counts as text)
+	 * is escaped for HTML text and quoted attributes, as `esc_html()` does; other values are not changed (a
+	 * list or a number gets its text form later, and has nothing to escape).
+	 *
+	 * @param (callable(string): ?string)|null $declared Declared type of a source.
+	 * @return callable(mixed, string): mixed Value and its source to the value to write.
+	 */
+	private static function escaper( ?callable $declared ): callable {
+		return static function ( $value, string $source ) use ( $declared ) {
+			if ( ! is_string( $value ) || ( null !== $declared && 'html' === $declared( $source ) ) ) {
+				return $value;
+			}
+
+			return htmlspecialchars( $value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8', false );
 		};
 	}
 
@@ -325,11 +354,16 @@ final class Rule_Evaluator {
 	 * @param callable                         $read      Reads a source of the item.
 	 * @param (callable(string): ?string)|null $declared  Declared type of a source.
 	 * @param string                           $origin    Origin of the site.
+	 * @param callable|null                    $write     Reads a source to write it (escaped in a row of type HTML); null: $read.
+	 * @param callable|null                    $escape    Escapes the value of a source to write it; null: none.
 	 * @return array{present: bool, value: mixed}
 	 *
 	 * @phpstan-param callable(string, array<mixed>): mixed $read
+	 * @phpstan-param (callable(string, array<mixed>): mixed)|null $write
+	 * @phpstan-param (callable(mixed, string): mixed)|null $escape
 	 */
-	private static function lookup( array $row, string $post_type, callable $read, ?callable $declared, string $origin ): array {
+	private static function lookup( array $row, string $post_type, callable $read, ?callable $declared, string $origin, ?callable $write = null, ?callable $escape = null ): array {
+		$write   ??= $read;
 		$confirmed = is_array( $row['confirmed'] ?? null ) ? $row['confirmed'] : array();
 		$input     = self::for_post_type( $row['inputs'] ?? null, $post_type );
 		$value     = is_string( $input ) && self::can_read( $input, $confirmed ) ? $read( $input, array() ) : null;
@@ -342,17 +376,17 @@ final class Rule_Evaluator {
 			$text = trim( self::as_text( $value, null === $declared ? null : $declared( $input ), $origin ) );
 			foreach ( $row['cases'] as $case ) {
 				if ( is_array( $case ) && ( $case['match'] ?? null ) === $text ) {
-					return self::output( $case['output'] ?? null, $read, $confirmed );
+					return self::output( $case['output'] ?? null, $write, $confirmed );
 				}
 			}
 		}
 
 		$default = $row['default'] ?? null;
 		if ( is_array( $default ) && true === ( $default['input'] ?? null ) ) {
-			return self::found( $value );
+			return self::found( null === $escape || ! is_string( $input ) ? $value : $escape( $value, $input ) );
 		}
 
-		return self::output( $default, $read, $confirmed );
+		return self::output( $default, $write, $confirmed );
 	}
 
 	/**
@@ -404,11 +438,16 @@ final class Rule_Evaluator {
 	 * @param callable                         $read      Reads a source of the item.
 	 * @param (callable(string): ?string)|null $declared  Declared type of a source.
 	 * @param string                           $origin    Origin of the site.
+	 * @param callable|null                    $write     Reads a source to write it (escaped in a row of type HTML); null: $read.
+	 * @param callable|null                    $escape    Escapes the value of a source to write it; null: none.
 	 * @return array{present: bool, value: mixed}
 	 *
 	 * @phpstan-param callable(string, array<mixed>): mixed $read
+	 * @phpstan-param (callable(string, array<mixed>): mixed)|null $write
+	 * @phpstan-param (callable(mixed, string): mixed)|null $escape
 	 */
-	private static function condition( array $row, string $post_type, callable $read, ?callable $declared, string $origin ): array {
+	private static function condition( array $row, string $post_type, callable $read, ?callable $declared, string $origin, ?callable $write = null, ?callable $escape = null ): array {
+		$write  ??= $read;
 		$input    = self::for_post_type( $row['inputs'] ?? null, $post_type );
 		$operator = $row['operator'] ?? null;
 		$matches  = $row['matches'] ?? null;
@@ -439,10 +478,10 @@ final class Rule_Evaluator {
 
 		$output = $row[ $true ? 'then' : 'else' ] ?? null;
 		if ( is_array( $output ) && true === ( $output['input'] ?? null ) ) {
-			return self::found( $value );
+			return self::found( null === $escape ? $value : $escape( $value, $input ) );
 		}
 
-		return self::output( $output, $read, $confirmed );
+		return self::output( $output, $write, $confirmed );
 	}
 
 	/**
@@ -515,7 +554,7 @@ final class Rule_Evaluator {
 	}
 
 	/**
-	 * Standard text form of the value of a placeholder: texts as they are (HTML included), other values by
+	 * Standard text form of the value of a placeholder: texts as they are (escaped before in a row of type HTML), other values by
 	 * the declared type of their source; a value that cannot be converted is empty.
 	 *
 	 * @param mixed       $value    Value of the source.

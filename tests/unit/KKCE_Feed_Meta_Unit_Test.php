@@ -228,6 +228,9 @@ class KKCE_Feed_Meta_Unit_Test extends KKCE_Unit_Test_Case {
 				return strip_tags( $text );
 			}
 		);
+		// Texts that are not HTML (here the texts to match) are plain text: kses without tags, then decoded.
+		Functions\when( 'wp_kses' )->alias( static fn( string $text ): string => strip_tags( $text ) );
+		Functions\when( 'wp_specialchars_decode' )->alias( static fn( string $text ): string => htmlspecialchars_decode( $text, ENT_QUOTES ) );
 
 		$this->use_json_encode( true );
 		$this->assertSame( '<script>x</script>ok', json_decode( Feed_Meta::sanitize_mapping( $json ), true )['rows'][0]['templates']['*'] );

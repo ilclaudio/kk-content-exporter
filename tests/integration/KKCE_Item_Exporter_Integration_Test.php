@@ -352,7 +352,8 @@ class KKCE_Item_Exporter_Integration_Test extends WP_UnitTestCase {
 		);
 
 		$this->assertSame( 'Concert & more', $item['title'] );
-		$this->assertSame( $post->post_title, $item['title_html'] );
+		// The title is a text source: in a row of type HTML its tags are escaped, its entities are kept.
+		$this->assertSame( 'Concert &amp; &lt;em&gt;more&lt;/em&gt;', $item['title_html'] );
 		$this->assertSame( '2026-07-01T08:30:00Z', $item['date'] );
 		$this->assertSame( $post->ID, $item['post_id'] );
 		$this->assertSame( get_permalink( $post ), $item['link'] );

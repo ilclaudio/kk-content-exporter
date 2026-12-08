@@ -112,10 +112,19 @@ https://developer.wordpress.org/apis/security/validating/, https://developer.wor
   allowed one is refused, never repaired (`sanitize_key()` would turn `PUBLIC` into `public`).
 - **Structured input** (the JSON of a mapping; WordPress.org reviews of 2026-11-28 and 2026-12-02): never store the
   submitted text. A valid mapping is rebuilt by the validator from closed lists (rules, types, sources, options);
-  its free texts (values, templates, texts to match, fixed outputs) go through `wp_kses_post()` when the user
-  cannot post unfiltered HTML (`Feed_Meta::sanitize_free_texts()`, as WordPress does for post content), and the
-  result is validated again. A refused mapping is not stored at all: only its errors, reduced to a row number and
-  two keys, without the names the user typed.
+  its free texts (values, templates, texts to match, fixed outputs) are sanitized when the user cannot post
+  unfiltered HTML (`Feed_Meta::sanitize_free_texts()`): HTML texts through `wp_kses_post()`, as WordPress does for
+  post content, the others as plain text without tags that keeps `&` and `<`; the result is validated again.
+  A refused mapping is not stored at all: only its errors, reduced to a row number and two keys, without the
+  names the user typed. Numbers must be finite (`1e400` is refused).
+  **Exception to VALIDATE** (operator decision of 2026-12-08): the mapping JSON is decoded as PHP arrays, which
+  cannot tell an object with keys `"0"`, `"1"`, ... from a list, nor an empty object from an empty list, and a
+  `null` optional field (`confirmed`, `options`) is read as absent. These shapes are accepted and rewritten in
+  the canonical form: the editor never sends them and the stored mapping is always rebuilt from closed lists.
+  Every other wrong type is refused.
+- **Forms** (feed editor, settings page): a container that is not a set of fields (`kkce_feed` or`n  `kkce_settings` sent as a text) is refused as a whole and reported, and the saved values stay.
+  **Exception to VALIDATE** (operator decision of 2026-12-08): unknown names inside the container are ignored,
+  without an error. Only the known fields are read, so nothing unknown is ever stored.
 - **Stored options**: a stored value that is damaged goes to the safe side (feeds not served, authentication
   required, no data removal), never back to the permissive defaults of a new installation.
 - **Output**: escape late and by context (`esc_html()`, `esc_attr()`, `esc_url()`, `wp_kses_post()`,

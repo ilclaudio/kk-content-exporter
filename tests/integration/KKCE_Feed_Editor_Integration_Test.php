@@ -175,6 +175,32 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The fields of the form arrive as a text instead of a set of fields (a tampered request): the save is
+	 * refused as a whole and reported, and the feed keeps its slug, settings, status and mapping.
+	 */
+	public function test_a_form_that_is_not_a_set_of_fields_is_refused() {
+		$feed = $this->feed();
+		$this->submit( $feed, $this->fields() );
+		$mapping = get_post_meta( $feed, Feed_Meta::META_MAPPING, true );
+
+		$_POST = wp_slash(
+			array(
+				'kkce_feed'       => 'x',
+				'kkce_feed_nonce' => wp_create_nonce( 'kkce_save_feed_' . $feed ),
+			)
+		);
+		wp_update_post( wp_slash( array( 'ID' => $feed, 'post_title' => 'News feed' ) ) );
+
+		$this->assertSame( 'news', get_post_field( 'post_name', $feed ) );
+		$this->assertSame( array( 'page' ), Feed_Meta::post_types( $feed ) );
+		$this->assertSame( 'authenticated', get_post_meta( $feed, '_kkce_access', true ) );
+		$this->assertTrue( Feed_Meta::sanitize_active( get_post_meta( $feed, '_kkce_active', true ) ), 'The feed stays enabled.' );
+		$this->assertSame( 20, Feed_Meta::sanitize_per_page( get_post_meta( $feed, '_kkce_per_page', true ) ) );
+		$this->assertSame( $mapping, get_post_meta( $feed, Feed_Meta::META_MAPPING, true ) );
+		$this->assertSame( array( 'form' => 'not_allowed' ), $this->notices( $feed ) );
+	}
+
+	/**
 	 * A feed saved without the checkbox is disabled: new feeds start disabled.
 	 */
 	public function test_a_feed_saved_without_the_checkbox_is_disabled() {
@@ -701,6 +727,50 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 		$this->assertSame( 'news-archive', get_post( $restored )->post_name, 'The editor still sets the slug.' );
 		$this->assertSame( '', get_post_meta( $restored, '_kkce_taken_slug', true ) );
 		$this->assertStringNotContainsString( 'kkce-taken-slug', $notices() );
+	}
+
+	/**
+	 * The taken slug is a meta that other code can write (it is not registered): a hostile value is shown as text,
+	 * and a value that is not a text shows no notice and no PHP warning.
+	 *
+	 * @dataProvider hostile_taken_slug_provider
+	 *
+	 * @param mixed       $stored  Stored value.
+	 * @param string|null $printed Escaped text expected in the notice, null for no notice.
+	 */
+	public function test_a_hostile_taken_slug_is_shown_as_text( $stored, ?string $printed ) {
+		set_current_screen( 'kkce_feed' );
+		$feed = self::factory()->post->create( array( 'post_type' => 'kkce_feed', 'post_status' => 'draft', 'post_name' => '' ) );
+		update_post_meta( $feed, Feed_Meta::META_TAKEN_SLUG, $stored );
+		$this->assertSame( '', get_post( $feed )->post_name );
+
+		$GLOBALS['post'] = get_post( $feed );
+		ob_start();
+		do_action( 'admin_notices' );
+		$html = (string) ob_get_clean();
+
+		$this->assertStringNotContainsString( '<script', $html );
+		$this->assertStringNotContainsString( '<img', $html );
+		if ( null === $printed ) {
+			$this->assertStringNotContainsString( 'kkce-taken-slug', $html );
+		} else {
+			$this->assertStringContainsString( $printed, $html );
+		}
+	}
+
+	/**
+	 * Data for test_a_hostile_taken_slug_is_shown_as_text().
+	 *
+	 * @return array<string, array{0: mixed, 1: string|null}>
+	 */
+	public function hostile_taken_slug_provider(): array {
+		return array(
+			'script'    => array( '<script>alert(1)</script>', '&quot;&lt;script&gt;alert(1)&lt;/script&gt;&quot;' ),
+			'attribute' => array( '"><img src=x onerror=alert(1)>', '&quot;&quot;&gt;&lt;img src=x onerror=alert(1)&gt;&quot;' ),
+			'list'      => array( array( '<script>alert(1)</script>' ), null ),
+			// Meta are stored as text: a number is read back as "5", a harmless text.
+			'number'    => array( 5, '&quot;5&quot;' ),
+		);
 	}
 
 	/**
@@ -1336,8 +1406,9 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Without `unfiltered_html` the free texts go through wp_kses_post(), from the editor and from any other
-	 * writer of the meta: scripts and event attributes go, the tags allowed in posts stay.
+	 * Without `unfiltered_html` the free texts are sanitized, from the editor and from any other writer of the
+	 * meta: scripts and event attributes go; the tags allowed in posts stay in templates, and the texts of rows
+	 * that are not HTML lose every tag.
 	 */
 	public function test_free_texts_are_sanitized_without_unfiltered_html() {
 		$this->without_unfiltered_html();
@@ -1348,14 +1419,49 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 		$rows = Feed_Meta::mapping( $feed )['rows'];
 		$this->assertCount( 3, $rows );
 		$this->assertSame( '<b>{core.title}</b>', $rows[0]['templates']['*'] );
-		$this->assertSame( 'R&amp;D <img src="x">', $rows[1]['values']['*'] );
+		$this->assertSame( 'R&D ', $rows[1]['values']['*'], 'A fixed text of a text row is plain text.' );
 		$this->assertSame( 'a', $rows[2]['cases'][0]['match'] );
-		$this->assertSame( '<em>b</em>', $rows[2]['cases'][0]['output']['fixed'] );
+		$this->assertSame( 'b', $rows[2]['cases'][0]['output']['fixed'] );
 		$this->assertFalse( $this->refused( $feed ) );
 
 		// Written without the editor, the meta is sanitized by its own callback.
 		update_post_meta( $feed, Feed_Meta::META_MAPPING, wp_slash( $this->free_texts_json() ) );
 		$this->assertSame( '<b>{core.title}</b>', Feed_Meta::mapping( $feed )['rows'][0]['templates']['*'] );
+	}
+
+	/**
+	 * Without `unfiltered_html` only the texts written as HTML (templates, fixed texts of a row of type HTML) go
+	 * through wp_kses_post(); the other free texts are plain text: their tags go, but `&`, `<` and `>` stay as
+	 * typed, so a text to match still matches and a URL keeps its query string.
+	 */
+	public function test_plain_free_texts_keep_their_characters_without_unfiltered_html() {
+		$this->without_unfiltered_html();
+		$feed = $this->feed();
+		$rows = array(
+			array(
+				'key'     => 'look',
+				'kind'    => 'lookup',
+				'type'    => 'string',
+				'inputs'  => array( '*' => 'core.slug' ),
+				'cases'   => array( array( 'match' => 'R&D', 'output' => array( 'fixed' => 'a < b' ) ) ),
+				'default' => array( 'fixed' => 'Tom & Jerry <script>alert(1)</script>' ),
+			),
+			array( 'key' => 'cond', 'kind' => 'condition', 'type' => 'string', 'inputs' => array( '*' => 'core.slug' ), 'operator' => 'one_of', 'matches' => array( 'R&D', 'x < 5' ), 'then' => array( 'fixed' => '&lt;b&gt;bold&lt;/b&gt;' ) ),
+			array( 'key' => 'link', 'kind' => 'fixed', 'type' => 'url', 'values' => array( '*' => 'https://example.org/?a=1&b=2' ) ),
+			array( 'key' => 'html', 'kind' => 'fixed', 'type' => 'html', 'values' => array( '*' => 'R&D <em>x</em><script>alert(1)</script>' ) ),
+		);
+
+		$this->submit( $feed, $this->fields( array( 'mapping' => $this->mapping_json( $rows ) ) ) );
+
+		$saved = Feed_Meta::mapping( $feed )['rows'];
+		$this->assertFalse( $this->refused( $feed ) );
+		$this->assertSame( 'R&D', $saved[0]['cases'][0]['match'] );
+		$this->assertSame( 'a < b', $saved[0]['cases'][0]['output']['fixed'] );
+		$this->assertSame( 'Tom & Jerry ', $saved[0]['default']['fixed'], 'Scripts go also from plain texts.' );
+		$this->assertSame( array( 'R&D', 'x < 5' ), $saved[1]['matches'] );
+		$this->assertSame( 'bold', $saved[1]['then']['fixed'], 'A tag typed as entities does not come back as a tag.' );
+		$this->assertSame( 'https://example.org/?a=1&b=2', $saved[2]['values']['*'] );
+		$this->assertSame( 'R&amp;D <em>x</em>', $saved[3]['values']['*'], 'HTML texts still go through wp_kses_post().' );
 	}
 
 	/**

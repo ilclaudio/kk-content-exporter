@@ -11,7 +11,6 @@ use KKCE\Feed_Form;
 use KKCE\Feed_Meta;
 use KKCE\Feed_Post_Type;
 use KKCE\Feed_Validator;
-use KKCE\Output\Catalog_Validator;
 use KKCE\Plugin;
 use KKCE\Settings;
 use KKCE\Sources\Catalog_Factory;
@@ -118,7 +117,7 @@ final class Feed_Editor {
 	public static function add_meta_box(): void {
 		add_meta_box(
 			self::META_BOX_ID,
-			__( 'Feed settings', 'kk-content-exporter' ),
+			esc_html__( 'Feed settings', 'kk-content-exporter' ),
 			array( self::class, 'render_meta_box' ),
 			Feed_Post_Type::POST_TYPE,
 			'normal',
@@ -314,6 +313,19 @@ final class Feed_Editor {
 		$nonce   = isset( $_POST[ self::NONCE_FIELD ] ) ? sanitize_text_field( wp_unslash( $_POST[ self::NONCE_FIELD ] ) ) : '';
 
 		if ( $post_id < 1 || '' === $nonce || false === wp_verify_nonce( $nonce, self::NONCE_ACTION . $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
+			return $data;
+		}
+
+		// The fields must arrive as a set of fields. Anything else (a tampered request) is refused as a whole and
+		// reported: the feed keeps every saved value, instead of reading every field as absent and being disabled.
+		// Unknown names inside the set are ignored, never stored (exception recorded in CODING_STANDARDS).
+		if ( isset( $_POST[ self::FIELD ] ) && ! is_array( $_POST[ self::FIELD ] ) ) {
+			$current              = self::current_values( $post_id );
+			self::$pending_id     = $post_id;
+			self::$pending_values = $current;
+			self::$pending_errors = array( 'form' => Feed_Validator::ERROR_NOT_ALLOWED );
+			$data['post_name']    = $current['slug'];
+
 			return $data;
 		}
 
@@ -620,9 +632,10 @@ final class Feed_Editor {
 	 *
 	 * The submitted text is never kept as it is. A valid mapping is replaced by its canonical form, built by
 	 * `Catalog_Validator` from the known rules, sources and types; its free texts are then sanitized as the
-	 * content of a post (`Feed_Meta::sanitize_free_texts()`: `wp_kses_post()` without `unfiltered_html`) and the
-	 * result is checked again, so a mapping that the sanitizing makes invalid is refused with its errors instead
-	 * of being lost. Of a refused one only its errors are kept.
+	 * content of a post, or as plain text when they are not HTML (`Feed_Meta::sanitize_free_texts()`, without
+	 * `unfiltered_html`) and the result is checked again, so a mapping that the sanitizing makes invalid is
+	 * refused with its errors instead of being lost (`Feed_Meta::check_submitted_mapping()`, the same check as
+	 * the preview). Of a refused one only its errors are kept.
 	 *
 	 * The text is read by `filter_post_data()`, the only caller, after the nonce and the capability are checked.
 	 *
@@ -639,11 +652,7 @@ final class Feed_Editor {
 			return null;
 		}
 
-		$catalog = Catalog_Factory::for_post_types( $post_types );
-		$result  = Catalog_Validator::validate_text( $raw, $catalog, 'wp_json_encode' );
-		if ( null !== $result['mapping'] && ! current_user_can( 'unfiltered_html' ) ) {
-			$result = Catalog_Validator::validate_text( wp_json_encode( Feed_Meta::sanitize_free_texts( $result['mapping'] ) ), $catalog, 'wp_json_encode' );
-		}
+		$result = Feed_Meta::check_submitted_mapping( $raw, Catalog_Factory::for_post_types( $post_types ) );
 
 		$text = '';
 		if ( null !== $result['mapping'] ) {
@@ -722,6 +731,7 @@ final class Feed_Editor {
 			'per_page.not_integer', 'per_page.too_small' => __( 'Items per page must be a whole number of at least 1. The previous value was kept.', 'kk-content-exporter' ),
 			'active.incomplete'   => __( 'The feed was saved disabled: set a valid slug and at least one source post type first.', 'kk-content-exporter' ),
 			'active.no_rows'      => __( 'The feed was saved disabled: add at least one row to the mapping first.', 'kk-content-exporter' ),
+			'form.not_allowed'    => __( 'The settings of the feed were not sent correctly and were not saved. The previous settings were kept.', 'kk-content-exporter' ),
 			'mapping.not_saved'   => __( 'The mapping was not saved: see the errors in the Mapping box. The previous mapping is still in use.', 'kk-content-exporter' ),
 			default               => '',
 		};

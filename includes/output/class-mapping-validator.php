@@ -674,7 +674,7 @@ final class Mapping_Validator {
 		$value = reset( $output );
 
 		if ( 'fixed' === $name ) {
-			if ( ! is_scalar( $value ) ) {
+			if ( ! is_scalar( $value ) || ( is_float( $value ) && ! is_finite( $value ) ) ) {
 				return 'format';
 			}
 
@@ -811,7 +811,8 @@ final class Mapping_Validator {
 
 		$codes = array();
 		foreach ( $values as $value ) {
-			if ( ! is_scalar( $value ) ) {
+			// INF and NAN (`1e400` in the JSON) are not numbers of the output: JSON cannot write them.
+			if ( ! is_scalar( $value ) || ( is_float( $value ) && ! is_finite( $value ) ) ) {
 				$codes[] = 'format';
 			} elseif ( is_string( $value ) && mb_strlen( $value, 'UTF-8' ) > self::VALUE_MAX_LENGTH ) {
 				$codes[] = 'too_long';

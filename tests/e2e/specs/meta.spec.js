@@ -7,7 +7,10 @@
 
 const { test, expect } = require( '@playwright/test' );
 const { createFixtures, cleanupFixtures } = require( '../support/wp' );
-const { openFeed, addRow, openRows, saveFeed } = require( '../support/editor' );
+const { openFeed, addRow, openRows, preview, saveFeed } = require( '../support/editor' );
+
+// Markup that runs code if it is ever parsed as HTML: it creates an image and sets a flag on the window.
+const HOSTILE = '<img src=x onerror=window.kkceE2eXss=1>';
 
 test.afterEach( () => {
 	cleanupFixtures();
@@ -42,4 +45,32 @@ test( 'hidden meta keys are listed apart and a key typed by hand is kept after a
 	await page.reload();
 	await openRows( box );
 	await expect( box.getByRole( 'group', { name: 'Row 1: typed' } ).getByLabel( 'Field', { exact: true } ) ).toHaveValue( 'meta.e2e_typed_by_hand' );
+} );
+
+test( 'markup in a title, a meta value and a typed meta key is shown as text', async ( { page } ) => {
+	const data = createFixtures( 'meta-markup', {
+		post_types: [ 'post' ],
+		// The Text output removes tags and then decodes entities: the escaped value becomes markup in the JSON.
+		posts: [ { title: HOSTILE + ' title', meta: { e2e_place: HOSTILE.replace( '<', '&lt;' ).replace( '>', '&gt;' ) } } ],
+	} );
+	const box = await openFeed( page, data.feed );
+
+	const row = await addRow( box, 'Field', 'place' );
+	const source = row.getByLabel( 'Field', { exact: true } );
+	await source.selectOption( 'meta.e2e_place' );
+
+	// The value in the JSON, the title in the summary of the panel and in the item picker: all as text.
+	const panel = preview( box );
+	await expect( panel.locator( 'code' ) ).toContainText( '"place": "' + HOSTILE + '"' );
+	await expect( panel.locator( 'summary' ) ).toContainText( HOSTILE + ' title' );
+	await expect( panel.getByLabel( /^Item of / ).locator( 'option' ).filter( { hasText: HOSTILE + ' title' } ) ).toHaveCount( 1 );
+
+	// A typed key with markup: refused, and the message shows it as text.
+	await source.selectOption( { label: 'Other post meta key…' } );
+	await row.getByLabel( 'Post meta key' ).fill( HOSTILE );
+	await row.getByRole( 'button', { name: 'Use this key' } ).click();
+	await expect( row.getByText( 'This key cannot be used: ' + HOSTILE + '.', { exact: false } ) ).toBeVisible();
+
+	await expect( box.locator( 'img' ) ).toHaveCount( 0 );
+	expect( await page.evaluate( () => window.kkceE2eXss ) ).toBeUndefined();
 } );

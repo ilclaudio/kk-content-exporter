@@ -146,7 +146,7 @@ final class Feed_Routes {
 	 * @return true|WP_Error
 	 */
 	public static function can_read( WP_REST_Request $request ) {
-		$feed = self::find_feed( $request->get_param( self::SLUG ) );
+		$feed = self::find_feed( self::requested_slug( $request ) );
 		if ( null === $feed ) {
 			return self::not_found();
 		}
@@ -401,7 +401,7 @@ final class Feed_Routes {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function serve( WP_REST_Request $request ) {
-		$feed = self::find_feed( $request->get_param( self::SLUG ) );
+		$feed = self::find_feed( self::requested_slug( $request ) );
 		if ( null === $feed ) {
 			return self::not_found();
 		}
@@ -521,6 +521,22 @@ final class Feed_Routes {
 			remove_filter( 'posts_where', $in_language, 10 );
 			wp_set_current_user( $previous_user );
 		}
+	}
+
+	/**
+	 * The slug of the path. `get_param()` would give precedence to a `slug` sent in the body or the query string,
+	 * so the feed that answers could differ from the address that proxies, logs and caches see: such a parameter
+	 * is ignored, like any other unknown one.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 *
+	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
+	 * @return string The slug, or an empty string (no feed) when the path has none.
+	 */
+	private static function requested_slug( WP_REST_Request $request ): string {
+		$slug = $request->get_url_params()[ self::SLUG ] ?? null;
+
+		return is_string( $slug ) ? $slug : '';
 	}
 
 	/**

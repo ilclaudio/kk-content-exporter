@@ -26,40 +26,58 @@ defined( 'ABSPATH' ) || exit;
 final class Sensitive_Keys {
 
 	/**
-	 * Words that make a name sensitive on their own.
+	 * Words that make a name sensitive on their own, singular and plural.
 	 */
 	public const WORDS = array(
 		'password',
+		'passwords',
 		'passwd',
+		'passwds',
 		'pass',
 		'pwd',
+		'pwds',
 		'apikey',
+		'apikeys',
 		'secret',
+		'secrets',
 		'token',
 		'tokens',
 		'nonce',
+		'nonces',
 		'salt',
+		'salts',
 		'hash',
+		'hashes',
 		'session',
 		'sessions',
 		'capabilities',
 		'credential',
 		'credentials',
 		'email',
+		'emails',
 		'login',
+		'logins',
 	);
 
 	/**
-	 * Pairs of adjacent words that make a name sensitive. `key` and `level` alone do not
-	 * (`sort_key`, `difficulty_level`).
+	 * Pairs of adjacent words that make a name sensitive, singular and plural. `key` and `level` alone do not
+	 * (`sort_key`, `difficulty_level`); `e` and `mail` together are an e-mail address (`e_mail`, `e-mail`).
 	 */
 	public const PAIRS = array(
 		array( 'api', 'key' ),
+		array( 'api', 'keys' ),
 		array( 'private', 'key' ),
+		array( 'private', 'keys' ),
 		array( 'secret', 'key' ),
+		array( 'secret', 'keys' ),
 		array( 'access', 'key' ),
+		array( 'access', 'keys' ),
 		array( 'activation', 'key' ),
+		array( 'activation', 'keys' ),
 		array( 'user', 'level' ),
+		array( 'user', 'levels' ),
+		array( 'e', 'mail' ),
+		array( 'e', 'mails' ),
 	);
 
 	/**

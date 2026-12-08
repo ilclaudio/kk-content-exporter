@@ -10,10 +10,22 @@ follows [Semantic Versioning](https://semver.org/). The version of the first ent
 ### Changed
 - Development: test environments use WordPress 7.2; CI also checks WordPress 6.4.
 ### Fixed
+- URL fields preserve international addresses and reject malformed URL characters.
 - The feed editor explains why an incomplete feed was disabled.
+- Texts with HTML entities no longer stop the mapping editor or change on save.
 ### Security
+- Validate mapping options against active sources even when unused post type exceptions remain.
 - Reject invalid mapping options, editor values and source post types without repairing them.
 - Invalid settings switches keep their previous values and report an error.
+- The feed is always chosen by the address, never by another parameter.
+- The preview sanitizes mapping texts as saving does.
+- Escape translated texts in settings errors, field titles, box titles, list columns and menus.
+- Plural and split names of sensitive fields (such as `api_keys` or `e-mail`) also ask for a confirmation.
+- HTML outputs escape titles, terms and custom fields: only content and excerpt stay HTML.
+- Texts to match and fixed values that are not HTML keep `&` and `<` when sanitized; they still lose every tag.
+- Text outputs never keep a tag rebuilt by removing tags, and long values are no longer emptied.
+- Refuse infinite fixed numbers; dates from timestamps outside the years 1 to 9999 are not converted.
+- A feed form that does not arrive as a set of fields is refused and the feed keeps its settings.
 - Development: update vulnerable test dependencies.
 
 ## [1.0.2] - 2026-12-03

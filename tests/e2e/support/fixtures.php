@@ -49,6 +49,10 @@ function kkce_e2e_item( $post_type, $slug, array $item ) {
  * @return array<string, mixed> IDs of the feed and of the items.
  */
 function kkce_e2e_create( $name, array $options ) {
+	// Items are written as an administrator with `unfiltered_html` would write them: WP-CLI has no user, so
+	// without this the filters of kses would strip the markup that a test puts in a title on purpose.
+	kses_remove_filters();
+
 	$slug   = KKCE_E2E_PREFIX . $name;
 	$result = array(
 		'posts' => array(),

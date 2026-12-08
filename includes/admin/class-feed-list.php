@@ -63,10 +63,11 @@ final class Feed_List {
 			}
 		}
 
-		$result[ self::COLUMN_ENDPOINT ] = __( 'Endpoint', 'kk-content-exporter' );
-		$result[ self::COLUMN_SOURCE ]   = __( 'Source', 'kk-content-exporter' );
-		$result[ self::COLUMN_ACCESS ]   = __( 'Access', 'kk-content-exporter' );
-		$result[ self::COLUMN_STATUS ]   = __( 'Status', 'kk-content-exporter' );
+		// The list prints the headers as they are.
+		$result[ self::COLUMN_ENDPOINT ] = esc_html__( 'Endpoint', 'kk-content-exporter' );
+		$result[ self::COLUMN_SOURCE ]   = esc_html__( 'Source', 'kk-content-exporter' );
+		$result[ self::COLUMN_ACCESS ]   = esc_html__( 'Access', 'kk-content-exporter' );
+		$result[ self::COLUMN_STATUS ]   = esc_html__( 'Status', 'kk-content-exporter' );
 
 		return $result;
 	}

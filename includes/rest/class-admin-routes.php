@@ -7,8 +7,8 @@
 
 namespace KKCE\Rest;
 
+use KKCE\Feed_Meta;
 use KKCE\Feed_Post_Type;
-use KKCE\Output\Catalog_Validator;
 use KKCE\Output\Item_Exporter;
 use KKCE\Output\Mapping;
 use KKCE\Sources\Catalog_Factory;
@@ -270,7 +270,8 @@ final class Admin_Routes {
 			);
 		}
 
-		$result  = Catalog_Validator::validate_text( $request->get_param( 'mapping' ), Catalog_Factory::for_post_types( $post_types ), 'wp_json_encode' );
+		// The check of the save, sanitizing included: the preview shows what the feed would export.
+		$result  = Feed_Meta::check_submitted_mapping( $request->get_param( 'mapping' ), Catalog_Factory::for_post_types( $post_types ) );
 		$mapping = $result['mapping'];
 		if ( null === $mapping ) {
 			return new WP_Error(

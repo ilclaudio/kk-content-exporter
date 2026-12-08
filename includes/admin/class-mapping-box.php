@@ -53,7 +53,7 @@ final class Mapping_Box {
 	public static function add_meta_box(): void {
 		add_meta_box(
 			self::META_BOX_ID,
-			__( 'Mapping', 'kk-content-exporter' ),
+			esc_html__( 'Mapping', 'kk-content-exporter' ),
 			array( self::class, 'render_meta_box' ),
 			Feed_Post_Type::POST_TYPE,
 			'normal',
@@ -128,7 +128,11 @@ final class Mapping_Box {
 			<?php // A new tab: the editor often has unsaved changes, and leaving it would ask to discard them. ?>
 			<a href="<?php echo esc_url( Guide_Page::url( 'overview' ) ); ?>" target="_blank"><?php esc_html_e( 'How the rows work', 'kk-content-exporter' ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'kk-content-exporter' ); ?></span><span aria-hidden="true" class="dashicons dashicons-external"></span></a>
 		</p>
-		<div id="kkce-feed-mapping" class="kkce-mapping" data-kkce-mapping="<?php echo esc_attr( (string) wp_json_encode( $data ) ); ?>"></div>
+		<?php
+		// esc_attr() does not encode an entity again, and the browser decodes the attribute: the characters of HTML
+		// are written as \uXXXX inside the JSON, so an entity stored in a text reaches the editor unchanged.
+		?>
+		<div id="kkce-feed-mapping" class="kkce-mapping" data-kkce-mapping="<?php echo esc_attr( (string) wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) ); ?>"></div>
 		<noscript>
 			<p><?php esc_html_e( 'The mapping editor needs JavaScript. Without it, saving the feed keeps the saved mapping unchanged.', 'kk-content-exporter' ); ?></p>
 		</noscript>

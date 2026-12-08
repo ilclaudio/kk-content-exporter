@@ -54,13 +54,18 @@ the settings of the plugin. Otherwise the answer is `404`.
 - **Every item has every key**, also when a row has no value for it: the program always finds the same keys.
 - A key without a value is `null`. An empty text stays `""` and an empty list stays `[]`.
 - Dates and times are ISO 8601 in UTC (`2026-11-20T09:15:00Z`); a date without a time stays `2026-11-20`.
-- URLs are absolute (`http` or `https`).
+- URLs are absolute (`http` or `https`). For fields converted to the URL type, international hostnames
+  stay in Unicode (IRI form); non-ASCII characters and spaces in paths, queries and fragments are
+  percent-encoded. Existing percent escapes are preserved. Raw markup, backslashes, control characters
+  and malformed percent escapes make the value `null`. Hostnames are not resolved or checked for IDNA
+  compatibility; clients that require ASCII hostnames must perform their own IDNA conversion.
 - The type of each value (text, HTML, number, true or false, date, URL, list) is chosen by the administrator in the
   row; a value that cannot be converted to it is `null`. With **Automatic**, the default, the type follows the field
   read, and a key has the same JSON type in every item of the feed.
 - A value of type HTML is HTML written on the site: the content of a post as WordPress renders it, or a template
-  of the administrator. A program that shows it in a page must treat it as untrusted and sanitize it for its own
-  context, as for any HTML received from another system.
+  of the administrator; titles, terms and custom fields placed in it are escaped. A program that shows it in a
+  page must still treat it as untrusted and sanitize it for its own context, as for any HTML received from another
+  system.
 
 The plugin exports only published content without a password, and only the fields of the mapping: never drafts,
 private content, unmapped custom fields, or the e-mail address or login name of an author.

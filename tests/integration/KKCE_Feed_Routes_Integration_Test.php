@@ -488,6 +488,31 @@ class KKCE_Feed_Routes_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The feed is chosen by the path only: a `slug` sent in the query string or in the body is ignored, like any
+	 * other unknown parameter, so the address that proxies, logs and caches see is the feed that answers.
+	 */
+	public function test_the_feed_is_chosen_by_the_path_only() {
+		$this->feed( 'feed-a' );
+		$this->feed( 'feed-b' );
+		$this->feed( 'private-feed', array( 'access' => Feed_Meta::ACCESS_AUTHENTICATED ) );
+		$this->item();
+
+		$response = $this->get( 'feed-a', array( 'slug' => 'feed-b' ) );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 'feed-a', $response->get_data()['meta']['feed'], 'Query string.' );
+
+		$request = new WP_REST_Request( 'GET', '/kkce/v1/feed-a' );
+		$request->set_body_params( array( 'slug' => 'feed-b' ) );
+		$this->assertSame( 'feed-a', rest_do_request( $request )->get_data()['meta']['feed'], 'Body.' );
+
+		$response = $this->get( 'private-feed', array( 'slug' => 'feed-a' ) );
+		$this->assertSame( 401, $response->get_status(), 'The access of the feed of the path applies.' );
+		$this->assertSame( Feed_Routes::ERROR_AUTHENTICATION, $response->as_error()->get_error_code() );
+
+		$this->assert_not_found( $this->get( 'missing', array( 'slug' => 'feed-a' ) ) );
+	}
+
+	/**
 	 * With an Application Password, a user with the capability of the feeds reads an authenticated feed, and
 	 * any feed when the settings require authentication; a user without it gets 403.
 	 */

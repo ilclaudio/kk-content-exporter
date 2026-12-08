@@ -259,6 +259,38 @@ class KKCE_Mapping_Box_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Texts that contain HTML entities reach the editor exactly as they are stored: the browser decodes the
+	 * attribute once, and must not decode the entities of the values too (a `&quot;` broke the JSON and the editor
+	 * was not drawn; a `&amp;` was turned into `&` and saved changed by the next update).
+	 */
+	public function test_entities_in_stored_texts_and_labels_reach_the_editor_unchanged() {
+		register_post_type( 'kkce_entities', array( 'public' => true, 'label' => 'R&amp;D &lt;Docs&gt; &#039;x&#039;' ) );
+
+		try {
+			$values = array(
+				'quote' => 'He said &quot;hi&quot;',
+				'amp'   => '<p>Tom &amp; Jerry</p>',
+				'tags'  => '&lt;main&gt; &#039;single&#039;',
+				'plain' => 'No entity, "quotes" & <b>tags</b>',
+			);
+			$rows   = array();
+			foreach ( $values as $key => $value ) {
+				$rows[] = array( 'key' => $key, 'kind' => 'fixed', 'type' => 'html', 'values' => array( '*' => $value ) );
+			}
+			$feed = $this->feed( array( 'post', 'kkce_entities' ), $rows );
+			$this->assertSame( array_values( $values ), array_map( static fn( $row ) => $row['values']['*'], Feed_Meta::mapping( $feed )['rows'] ), 'Stored as they are.' );
+
+			$data = $this->data( $this->box( $feed ) );
+
+			$this->assertSame( Feed_Meta::mapping( $feed ), $data['mapping'] );
+			$this->assertSame( Admin_Routes::describe_catalog( array( 'post', 'kkce_entities' ) ), $data['catalog'] );
+			$this->assertSame( 'R&amp;D &lt;Docs&gt; &#039;x&#039;', $data['catalog']['labels']['kkce_entities'] );
+		} finally {
+			unregister_post_type( 'kkce_entities' );
+		}
+	}
+
+	/**
 	 * The data attribute is escaped, the box explains what happens without JavaScript, and it prints no
 	 * mapping field: without the script, the saved mapping is never sent, so it cannot be changed.
 	 */

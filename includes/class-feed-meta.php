@@ -221,9 +221,10 @@ final class Feed_Meta {
 	}
 
 	/**
-	 * Sanitizes the free texts of a canonical mapping (values, templates, texts to match, fixed outputs) as
-	 * WordPress sanitizes the content of a post: through `wp_kses_post()` when the current user cannot post
-	 * unfiltered HTML, unchanged when the user can (`unfiltered_html`, the administrators of a single site).
+	 * Sanitizes the free texts of a canonical mapping (values, templates, texts to match, fixed outputs) when
+	 * the current user cannot post unfiltered HTML; unchanged when the user can (`unfiltered_html`, the
+	 * administrators of a single site). Texts written as HTML (`Output\Mapping::map_free_texts()`) go through
+	 * `wp_kses_post()`, as the content of a post; the other ones are plain text (`sanitize_plain_text()`).
 	 *
 	 * The other parts of a mapping (keys, rules, types, sources, options) are checked against closed lists by
 	 * `Mapping_Validator`, so they are never arbitrary.
@@ -236,7 +237,51 @@ final class Feed_Meta {
 			return $mapping;
 		}
 
-		return Output\Mapping::map_free_texts( $mapping, static fn( string $text ): string => wp_kses_post( $text ) );
+		return Output\Mapping::map_free_texts( $mapping, static fn( string $text, bool $html ): string => $html ? wp_kses_post( $text ) : self::sanitize_plain_text( $text ) );
+	}
+
+	/**
+	 * A free text that is not HTML, for a user who cannot post unfiltered HTML: every tag goes (`wp_kses()`
+	 * with no allowed tag), then the characters that kses turned into entities come back (`&`, `<`, `>` and
+	 * quotes), so a text to match or a URL keeps what was typed. Such a text is never written as HTML: it is
+	 * compared, or converted to its type on output.
+	 *
+	 * The step is repeated until the text no longer changes, so a tag typed as entities (`&lt;script&gt;`)
+	 * does not come back as a tag; a text that never settles keeps the entities of kses.
+	 *
+	 * @param string $text Text.
+	 * @return string
+	 */
+	private static function sanitize_plain_text( string $text ): string {
+		for ( $round = 0; $round < 5; $round++ ) {
+			$plain = wp_specialchars_decode( wp_kses( $text, 'strip' ), ENT_QUOTES );
+			if ( $plain === $text ) {
+				return $plain;
+			}
+			$text = $plain;
+		}
+
+		return wp_kses( $text, 'strip' );
+	}
+
+	/**
+	 * Checks the JSON text of a mapping sent by the editor, the one check of the save and of the preview, so the
+	 * preview shows what the feed would export and refuses what the save refuses: validated against the catalog,
+	 * its free texts sanitized by `sanitize_free_texts()` when the current user cannot post unfiltered HTML, then
+	 * validated again, so a mapping that the sanitizing makes invalid is refused with its errors.
+	 *
+	 * @param mixed           $text    JSON text received.
+	 * @param Sources\Catalog $catalog Catalog of the post types of the feed.
+	 * @return array{mapping: array{version: int, rows: list<array<string, mixed>>}|null, errors: list<array{row: int, field: string, code: string}>}
+	 *         The canonical, sanitized mapping with no errors, or no mapping and every error found.
+	 */
+	public static function check_submitted_mapping( $text, Sources\Catalog $catalog ): array {
+		$result = Output\Catalog_Validator::validate_text( $text, $catalog, 'wp_json_encode' );
+		if ( null !== $result['mapping'] && ! current_user_can( 'unfiltered_html' ) ) {
+			$result = Output\Catalog_Validator::validate_text( wp_json_encode( self::sanitize_free_texts( $result['mapping'] ) ), $catalog, 'wp_json_encode' );
+		}
+
+		return $result;
 	}
 
 	/**

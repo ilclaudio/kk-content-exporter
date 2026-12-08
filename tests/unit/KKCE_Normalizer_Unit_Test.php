@@ -84,6 +84,35 @@ class KKCE_Normalizer_Unit_Test extends KKCE_Unit_Test_Case {
 	}
 
 	/**
+	 * Removing tags never leaves a tag: one built by removing the tags inside it goes too.
+	 */
+	public function test_removing_tags_never_rebuilds_a_tag() {
+		$this->assertSame( '', $this->out( '<<b></b>img src=x onerror=alert(1)>', 'string' ) );
+		$this->assertSame( 'a  b', $this->out( 'a <<<i></i>b></b>script> b', 'string' ) );
+	}
+
+	/**
+	 * A long value is never lost: a `<` that is never closed is text, and the whole value comes out. When the
+	 * removal of the tags fails anyway (here the backtracking limit of PCRE is set to almost nothing), the
+	 * value cannot be converted: it is never an empty text.
+	 */
+	public function test_a_long_value_is_never_emptied() {
+		$text = 'Important text <a ' . str_repeat( 'x ', 100000 );
+		$this->assertSame( $text, $this->out( $text, 'string' ) );
+
+		$limit = ini_get( 'pcre.backtrack_limit' );
+		$jit   = ini_get( 'pcre.jit' );
+		ini_set( 'pcre.jit', '0' );
+		ini_set( 'pcre.backtrack_limit', '1' );
+		try {
+			$this->assertSame( '<not_convertible>', $this->out( '<b title="x">' . str_repeat( 'y', 100 ) . '</b>', 'string' ) );
+		} finally {
+			ini_set( 'pcre.backtrack_limit', (string) $limit );
+			ini_set( 'pcre.jit', (string) $jit );
+		}
+	}
+
+	/**
 	 * Integer text outside the platform range is refused, never silently clamped.
 	 */
 	public function test_integer_bounds_and_leading_zeros() {
@@ -191,6 +220,11 @@ class KKCE_Normalizer_Unit_Test extends KKCE_Unit_Test_Case {
 				array( '2026-12-31T23:30:00-05:00', '2027-01-01T04:30:00Z' ),
 				array( 0, '1970-01-01T00:00:00Z' ),
 				array( 1782894600, '2026-07-01T08:30:00Z' ),
+				array( -62135596800, '0001-01-01T00:00:00Z' ),
+				array( 253402300799, '9999-12-31T23:59:59Z' ),
+				array( -62135596801, '<not_convertible>' ),
+				array( 253402300800, '<not_convertible>' ),
+				array( PHP_INT_MAX, '<not_convertible>' ),
 				array( '2026-02-30', '<not_convertible>' ),
 				array( '2026-07-01 25:00:00', '<not_convertible>' ),
 				array( '0000-00-00 00:00:00', '<not_convertible>' ),
@@ -237,6 +271,55 @@ class KKCE_Normalizer_Unit_Test extends KKCE_Unit_Test_Case {
 
 		$this->assertFalse( $result['present'] );
 		$this->assertSame( 'not_convertible', $result['error'] );
+	}
+
+	/**
+	 * International hosts survive; UTF-8 paths, queries and fragments become percent-encoded.
+	 */
+	public function test_international_urls() {
+		$this->check(
+			'url',
+			array(
+				array( 'https://example.org/wp-content/uploads/фото.jpg', 'https://example.org/wp-content/uploads/%D1%84%D0%BE%D1%82%D0%BE.jpg' ),
+				array( 'https://bücher.example/città?q=caffè#più', 'https://bücher.example/citt%C3%A0?q=caff%C3%A8#pi%C3%B9' ),
+				array( 'https://例え.テスト/記事', 'https://例え.テスト/%E8%A8%98%E4%BA%8B' ),
+				array( '/città e mare?x=1&y=2', 'https://example.org/citt%C3%A0%20e%20mare?x=1&y=2' ),
+				array( 'https://xn--bcher-kva.example/a%20b?q=%C3%A8', 'https://xn--bcher-kva.example/a%20b?q=%C3%A8' ),
+				array( 'https://example.org/a{b}|c^d`e', 'https://example.org/a%7Bb%7D%7Cc%5Ed%60e' ),
+				array( 'https://[::1]:8080/a?x=1&y=2#z', 'https://[::1]:8080/a?x=1&y=2#z' ),
+				array( 'https://user@bücher.example:8443/città', 'https://user@bücher.example:8443/citt%C3%A0' ),
+			)
+		);
+		$this->assertSame( 'https://bücher.example/citt%C3%A0', Normalizer::normalize( '/città', 'url', 'https://bücher.example' )['value'] );
+	}
+
+	/**
+	 * Invalid URL characters and malformed encodings are refused rather than silently repaired.
+	 */
+	public function test_malformed_url_characters_are_refused() {
+		foreach ( array(
+			'https://example.org/"><script>x</script>',
+			"https://example.org/a\0b",
+			"https://example.org/a\rb",
+			"https://example.org/a\nb",
+			"https://example.org/a\tb",
+			"https://example.org/\x7f",
+			"https://example.org/a\u{0085}b",
+			"https://example.org/a\u{200B}b",
+			'https://example.org/a\\b',
+			'https://example.org/%',
+			'https://example.org/%2',
+			'https://example.org/%GG',
+			"https://example.org/\xff",
+			'https://bü cher.example/a',
+			"https://bücher\u{2028}.example/a",
+			"https://bücher\u{200B}.example/a",
+			'https://bücher.example:99999/a',
+			'https:///città',
+			'javascript://bücher.example/a',
+		) as $url ) {
+			$this->assertSame( '<not_convertible>', $this->out( $url, 'url' ), bin2hex( $url ) );
+		}
 	}
 
 	/**

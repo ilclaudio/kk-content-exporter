@@ -157,6 +157,42 @@ class KKCE_Catalog_Validator_Unit_Test extends KKCE_Unit_Test_Case {
 	}
 
 	/**
+	 * Unread scopes neither bypass the check nor supply support for an option of the active sources.
+	 */
+	public function test_unread_scopes_do_not_bypass_option_checks() {
+		foreach ( array( 'raw', 'shortcodes' ) as $option ) {
+			foreach ( array( 'meta.gone', 'core.content' ) as $unread_source ) {
+				foreach ( array( false, true ) as $unread_first ) {
+					$active  = array( '*' => array( 'core.title' ) );
+					$unread  = array( 'page' => array( $unread_source ) );
+					$sources = $unread_first ? $unread + $active : $active + $unread;
+					$this->assertSame(
+						array( '0:options:not_allowed' ),
+						$this->errors( array( $this->row( 'field', array( 'sources' => $sources, 'options' => array( $option => true ) ) ) ) ),
+						$option . ': ' . $unread_source . ( $unread_first ? ' first' : ' last' )
+					);
+				}
+			}
+		}
+	}
+
+	/**
+	 * Supported active options and options turned off remain valid regardless of unread scopes.
+	 */
+	public function test_unread_scopes_preserve_valid_options() {
+		foreach ( array( 'raw', 'shortcodes' ) as $option ) {
+			foreach ( array( false, true ) as $unread_first ) {
+				$active  = array( '*' => array( 'core.content' ) );
+				$unread  = array( 'page' => array( 'meta.gone' ) );
+				$sources = $unread_first ? $unread + $active : $active + $unread;
+				$this->assertSame( array(), $this->errors( array( $this->row( 'field', array( 'sources' => $sources, 'options' => array( $option => true ) ) ) ) ) );
+				$sources['*'] = array( 'core.title' );
+				$this->assertSame( array(), $this->errors( array( $this->row( 'field', array( 'sources' => $sources, 'options' => array( $option => false ) ) ) ) ) );
+			}
+		}
+	}
+
+	/**
 	 * The format is checked first: a mapping with format errors gets only those, the catalog is not used.
 	 */
 	public function test_format_errors_come_first() {

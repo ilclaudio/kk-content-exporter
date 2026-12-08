@@ -59,15 +59,18 @@ class KKCE_Mapping_Unit_Test extends KKCE_Unit_Test_Case {
 				),
 				array( 'key' => 'c', 'kind' => 'condition', 'type' => 'string', 'inputs' => array( '*' => 'core.slug' ), 'operator' => 'one_of', 'matches' => array( 'm', 'n' ), 'then' => array( 'fixed' => 'y' ), 'else' => array( 'input' => true ) ),
 				array( 'key' => 'e', 'kind' => 'condition', 'type' => 'string', 'inputs' => array( '*' => 'core.slug' ), 'operator' => 'equals', 'matches' => 'z', 'then' => array( 'source' => 'core.title' ), 'else' => array( 'fixed' => 'otherwise' ) ),
+				array( 'key' => 'h', 'kind' => 'fixed', 'type' => 'html', 'values' => array( '*' => 'w' ) ),
+				array( 'key' => 'hc', 'kind' => 'condition', 'type' => 'html', 'inputs' => array( '*' => 'core.slug' ), 'operator' => 'equals', 'matches' => array( 'q' ), 'then' => array( 'fixed' => 'r' ) ),
 			),
 		);
 
-		$mapped = Mapping::map_free_texts( $mapping, static fn( string $text ): string => '[' . $text . ']' );
+		// Texts written as HTML are marked with H: templates, and fixed texts of rows of type HTML only.
+		$mapped = Mapping::map_free_texts( $mapping, static fn( string $text, bool $html ): string => ( $html ? 'H[' : '[' ) . $text . ']' );
 
 		$expected = $mapping;
 
 		$expected['rows'][1]['values']['*']                 = '[x]';
-		$expected['rows'][2]['templates']['*']              = '[<b>{core.title}</b>]';
+		$expected['rows'][2]['templates']['*']              = 'H[<b>{core.title}</b>]';
 		$expected['rows'][3]['cases'][0]['match']           = '[a]';
 		$expected['rows'][3]['cases'][0]['output']['fixed'] = '[b]';
 		$expected['rows'][3]['cases'][1]['match']           = '[c]';
@@ -76,6 +79,9 @@ class KKCE_Mapping_Unit_Test extends KKCE_Unit_Test_Case {
 		$expected['rows'][4]['then']['fixed']               = '[y]';
 		$expected['rows'][5]['matches']                     = '[z]';
 		$expected['rows'][5]['else']['fixed']               = '[otherwise]';
+		$expected['rows'][6]['values']['*']                 = 'H[w]';
+		$expected['rows'][7]['matches']                     = array( '[q]' );
+		$expected['rows'][7]['then']['fixed']               = 'H[r]';
 		$this->assertSame( $expected, $mapped );
 	}
 

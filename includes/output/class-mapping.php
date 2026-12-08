@@ -128,41 +128,50 @@ final class Mapping {
 	 * and of a condition, and the fixed text of an output (a line of a lookup table, its default, "then" and
 	 * "else" of a condition). Values that are not strings (numbers, `true`, `false`) are left as they are.
 	 *
+	 * The function also learns whether a text is written as HTML: the templates (a text template loses its
+	 * tags on output anyway) and the fixed texts of a row of type HTML. The texts to match are compared with
+	 * the values of the sources and the fixed texts of the other types are converted to text, a URL, a number
+	 * and so on: they are plain text.
+	 *
 	 * @param array<mixed> $mapping Canonical mapping (`Mapping_Validator::parse()`).
-	 * @param callable     $change  Function applied to each free text (`wp_kses_post` in `Feed_Meta`).
+	 * @param callable     $change  Function applied to each free text and whether it is HTML (`Feed_Meta`).
 	 * @return array<mixed> The mapping with its free texts changed.
 	 *
-	 * @phpstan-param callable(string): string $change
+	 * @phpstan-param callable(string, bool): string $change
 	 */
 	public static function map_free_texts( array $mapping, callable $change ): array {
-		$text   = static fn( $value ) => is_string( $value ) ? $change( $value ) : $value;
-		$output = static function ( $value ) use ( $text ) {
-			if ( is_array( $value ) && array_key_exists( 'fixed', $value ) ) {
-				$value['fixed'] = $text( $value['fixed'] );
-			}
-			return $value;
-		};
-
 		foreach ( (array) ( $mapping['rows'] ?? array() ) as $index => $row ) {
 			if ( ! is_array( $row ) ) {
 				continue;
 			}
-			foreach ( array( 'values', 'templates' ) as $field ) {
-				if ( isset( $row[ $field ] ) && is_array( $row[ $field ] ) ) {
-					$row[ $field ] = array_map( $text, $row[ $field ] );
+
+			$html   = 'html' === ( $row['type'] ?? null );
+			$plain  = static fn( $value ) => is_string( $value ) ? $change( $value, false ) : $value;
+			$fixed  = static fn( $value ) => is_string( $value ) ? $change( $value, $html ) : $value;
+			$output = static function ( $value ) use ( $fixed ) {
+				if ( is_array( $value ) && array_key_exists( 'fixed', $value ) ) {
+					$value['fixed'] = $fixed( $value['fixed'] );
 				}
+				return $value;
+			};
+
+			if ( isset( $row['values'] ) && is_array( $row['values'] ) ) {
+				$row['values'] = array_map( $fixed, $row['values'] );
+			}
+			if ( isset( $row['templates'] ) && is_array( $row['templates'] ) ) {
+				$row['templates'] = array_map( static fn( $value ) => is_string( $value ) ? $change( $value, true ) : $value, $row['templates'] );
 			}
 			if ( isset( $row['cases'] ) && is_array( $row['cases'] ) ) {
 				foreach ( $row['cases'] as $position => $case ) {
 					if ( is_array( $case ) ) {
-						$case['match']             = $text( $case['match'] ?? '' );
+						$case['match']             = $plain( $case['match'] ?? '' );
 						$case['output']            = $output( $case['output'] ?? array() );
 						$row['cases'][ $position ] = $case;
 					}
 				}
 			}
 			if ( array_key_exists( 'matches', $row ) ) {
-				$row['matches'] = is_array( $row['matches'] ) ? array_map( $text, $row['matches'] ) : $text( $row['matches'] );
+				$row['matches'] = is_array( $row['matches'] ) ? array_map( $plain, $row['matches'] ) : $plain( $row['matches'] );
 			}
 			foreach ( array( 'default', 'then', 'else' ) as $field ) {
 				if ( array_key_exists( $field, $row ) ) {

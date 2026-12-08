@@ -54,7 +54,8 @@ final class Guide_Page {
 		add_submenu_page(
 			'edit.php?post_type=' . Feed_Post_Type::POST_TYPE,
 			__( 'Content Exporter guide', 'kk-content-exporter' ),
-			__( 'Guide', 'kk-content-exporter' ),
+			// The menu prints its title as it is; WordPress escapes the page title itself.
+			esc_html__( 'Guide', 'kk-content-exporter' ),
 			self::CAPABILITY,
 			self::MENU_SLUG,
 			array( self::class, 'render_page' )
@@ -374,7 +375,7 @@ final class Guide_Page {
 						array(
 							__( '<strong>Automatic</strong>: the type of the field, for example a date stays a date and a list stays a list.', 'kk-content-exporter' ),
 							__( '<strong>Text</strong>: plain text, without HTML tags.', 'kk-content-exporter' ),
-							__( '<strong>HTML</strong>: the text with its HTML, for example the content of a post.', 'kk-content-exporter' ),
+							__( '<strong>HTML</strong>: the text with its HTML, for example the content of a post. Other texts, such as titles, terms and custom fields, are escaped, so they stay text.', 'kk-content-exporter' ),
 							__( '<strong>Number</strong>: a JSON number.', 'kk-content-exporter' ),
 							__( '<strong>True or false</strong>: <code>true</code> or <code>false</code>.', 'kk-content-exporter' ),
 							__( '<strong>Date and time</strong>: ISO 8601 in UTC, for example <code>2026-11-25T10:00:00Z</code>; a date without a time stays <code>2026-11-25</code>.', 'kk-content-exporter' ),
