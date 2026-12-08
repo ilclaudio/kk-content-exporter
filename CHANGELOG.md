@@ -9,6 +9,8 @@ follows [Semantic Versioning](https://semver.org/). The version of the first ent
 Allowed TAGS: Added, Changed, Deprecated, Removed, Fixed, Security.
 
 
+## [1.0.3] - Unreleased
+
 ## [1.0.2] - 2026-12-03
 ### Security
 - A mapping refused on save is no longer kept as a draft: only its errors are kept and shown, and the saved mapping stays.
