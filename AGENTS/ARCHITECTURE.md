@@ -296,7 +296,7 @@ These invalid numbers and dates give `null`, like every row without a value.
 
 ## Technology Stack
 
-- Platform: WordPress 6.4+ (development site on WordPress 7.1), PHP 8.3+.
+- Platform: WordPress 6.4+ (development site on WordPress 7.2), PHP 8.3+.
 - No runtime dependencies; no JavaScript or CSS build: the admin scripts are vanilla JavaScript (decision
   2026-11-07) and no CSS framework is used.
 - Development tools (Composer): PHP_CodeSniffer with WordPress Coding Standards and
