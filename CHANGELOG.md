@@ -6,7 +6,7 @@ follows [Semantic Versioning](https://semver.org/). The version of the first ent
 `VERSION.txt`, the plugin header, `KKCE_VERSION` and the `Stable tag` of `readme.txt`
 (checked by `KKCE_Release_Version_Unit_Test`).
 
-## [1.0.3] - Unreleased
+## [1.0.3] - 2026-12-09
 ### Changed
 - Development: test environments use WordPress 7.2; CI also checks WordPress 6.4.
 ### Fixed
