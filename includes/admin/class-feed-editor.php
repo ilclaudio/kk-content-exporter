@@ -632,8 +632,8 @@ final class Feed_Editor {
 	 *
 	 * The submitted text is never kept as it is. A valid mapping is replaced by its canonical form, built by
 	 * `Catalog_Validator` from the known rules, sources and types; its free texts are then sanitized as the
-	 * content of a post, or as plain text when they are not HTML (`Feed_Meta::sanitize_free_texts()`, without
-	 * `unfiltered_html`) and the result is checked again, so a mapping that the sanitizing makes invalid is
+	 * content of a post, or as plain text when they are not HTML (`Feed_Meta::sanitize_free_texts()`, for every
+	 * user) and the result is checked again, so a mapping that the sanitizing makes invalid is
 	 * refused with its errors instead of being lost (`Feed_Meta::check_submitted_mapping()`, the same check as
 	 * the preview). Of a refused one only its errors are kept.
 	 *

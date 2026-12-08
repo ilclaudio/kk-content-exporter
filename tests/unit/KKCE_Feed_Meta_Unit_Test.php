@@ -176,7 +176,8 @@ class KKCE_Feed_Meta_Unit_Test extends KKCE_Unit_Test_Case {
 	}
 
 	/**
-	 * Uses json_encode() in place of wp_json_encode(), and gives the current user `unfiltered_html` or not.
+	 * Uses json_encode() in place of wp_json_encode(), gives the current user `unfiltered_html` or not, and
+	 * mocks the kses functions of the sanitizing of the free texts (here strip_tags()).
 	 *
 	 * @param bool $unfiltered_html Whether the user can post unfiltered HTML (an administrator of a single site).
 	 */
@@ -185,6 +186,9 @@ class KKCE_Feed_Meta_Unit_Test extends KKCE_Unit_Test_Case {
 			static fn( $value, int $flags = 0 ) => json_encode( $value, $flags )
 		);
 		Functions\when( 'current_user_can' )->justReturn( $unfiltered_html );
+		Functions\when( 'wp_kses_post' )->alias( static fn( string $text ): string => strip_tags( $text ) );
+		Functions\when( 'wp_kses' )->alias( static fn( string $text ): string => strip_tags( $text ) );
+		Functions\when( 'wp_specialchars_decode' )->alias( static fn( string $text ): string => htmlspecialchars_decode( $text, ENT_QUOTES ) );
 	}
 
 	/**
@@ -216,25 +220,15 @@ class KKCE_Feed_Meta_Unit_Test extends KKCE_Unit_Test_Case {
 	}
 
 	/**
-	 * Without `unfiltered_html` the free texts go through wp_kses_post() (here strip_tags(), the WordPress
-	 * function is mocked); with it they are kept. A mapping that the sanitizing makes invalid is not stored.
+	 * The free texts go through wp_kses_post() (here strip_tags(), the WordPress function is mocked) with or
+	 * without `unfiltered_html` (operator decision of 2026-12-08). A mapping that the sanitizing makes invalid is
+	 * not stored.
 	 */
-	public function test_sanitize_mapping_sanitizes_free_texts_without_unfiltered_html() {
+	public function test_sanitize_mapping_sanitizes_free_texts_with_and_without_unfiltered_html() {
 		$json = '{"version":1,"rows":[{"key":"t","kind":"template","type":"html","templates":{"*":"<script>x</script>ok"}}]}';
-		$kses = 0;
-		Functions\when( 'wp_kses_post' )->alias(
-			static function ( string $text ) use ( &$kses ): string {
-				++$kses;
-				return strip_tags( $text );
-			}
-		);
-		// Texts that are not HTML (here the texts to match) are plain text: kses without tags, then decoded.
-		Functions\when( 'wp_kses' )->alias( static fn( string $text ): string => strip_tags( $text ) );
-		Functions\when( 'wp_specialchars_decode' )->alias( static fn( string $text ): string => htmlspecialchars_decode( $text, ENT_QUOTES ) );
 
 		$this->use_json_encode( true );
-		$this->assertSame( '<script>x</script>ok', json_decode( Feed_Meta::sanitize_mapping( $json ), true )['rows'][0]['templates']['*'] );
-		$this->assertSame( 0, $kses, 'Not sanitized with unfiltered_html.' );
+		$this->assertSame( 'xok', json_decode( Feed_Meta::sanitize_mapping( $json ), true )['rows'][0]['templates']['*'], 'Sanitized with unfiltered_html.' );
 
 		$this->use_json_encode( false );
 		$this->assertSame( 'xok', json_decode( Feed_Meta::sanitize_mapping( $json ), true )['rows'][0]['templates']['*'] );

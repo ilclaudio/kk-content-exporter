@@ -26,6 +26,7 @@ follows [Semantic Versioning](https://semver.org/). The version of the first ent
 - Text outputs never keep a tag rebuilt by removing tags, and long values are no longer emptied.
 - Refuse infinite fixed numbers; dates from timestamps outside the years 1 to 9999 are not converted.
 - A feed form that does not arrive as a set of fields is refused and the feed keeps its settings.
+- Mapping texts are sanitized for every user, also administrators who can post unfiltered HTML.
 - Development: update vulnerable test dependencies.
 
 ## [1.0.2] - 2026-12-03

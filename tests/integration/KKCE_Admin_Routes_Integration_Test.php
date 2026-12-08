@@ -351,9 +351,9 @@ class KKCE_Admin_Routes_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The preview checks the mapping as the save does: without `unfiltered_html` the free texts are sanitized
-	 * (the preview shows what the feed would export) and a mapping that the sanitizing makes invalid is refused
-	 * with the same errors; with `unfiltered_html` the texts stay as they are.
+	 * The preview checks the mapping as the save does: the free texts are sanitized, with or without
+	 * `unfiltered_html` (the preview shows what the feed would export), and a mapping that the sanitizing makes
+	 * invalid is refused with the same errors.
 	 */
 	public function test_preview_sanitizes_free_texts_as_the_save() {
 		wp_set_current_user( self::$admin );
@@ -377,18 +377,20 @@ class KKCE_Admin_Routes_Integration_Test extends WP_UnitTestCase {
 		$preview = fn( string $mapping ) => $this->preview( array( 'mapping' => $mapping, 'post_types' => array( 'post' ) ) );
 		$value   = static fn( WP_REST_Response $response ) => ( (array) $response->get_data()['items'][0]['data'] )['v'] ?? null;
 
+		$check = function () use ( $preview, $value, $fixed, $lookup, $text ): void {
+			$this->assertSame( wp_kses_post( $text ), $value( $preview( $fixed ) ), 'Sanitized as the save.' );
+			$response = $preview( $lookup );
+			$this->assertSame( 400, $response->get_status() );
+			$this->assertSame( 'kkce_invalid_mapping', $response->as_error()->get_error_code() );
+			$this->assertSame( 'duplicate', $response->as_error()->get_error_data()['errors'][0]['code'] );
+		};
+
 		$this->assertTrue( current_user_can( 'unfiltered_html' ) );
-		$this->assertSame( $text, $value( $preview( $fixed ) ), 'Kept with unfiltered_html.' );
-		$this->assertSame( 200, $preview( $lookup )->get_status() );
+		$check();
 
 		add_filter( 'map_meta_cap', static fn( $caps, $cap ) => 'unfiltered_html' === $cap ? array( 'do_not_allow' ) : $caps, 10, 2 );
 		$this->assertFalse( current_user_can( 'unfiltered_html' ) );
-
-		$this->assertSame( wp_kses_post( $text ), $value( $preview( $fixed ) ), 'Sanitized as the save.' );
-		$response = $preview( $lookup );
-		$this->assertSame( 400, $response->get_status() );
-		$this->assertSame( 'kkce_invalid_mapping', $response->as_error()->get_error_code() );
-		$this->assertSame( 'duplicate', $response->as_error()->get_error_data()['errors'][0]['code'] );
+		$check();
 	}
 
 	/**

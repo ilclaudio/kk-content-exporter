@@ -1390,19 +1390,25 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * An administrator who can post unfiltered HTML (on a single site) saves the free texts of a mapping as they
-	 * are, like the content of a post: nothing is changed.
+	 * Also an administrator who can post unfiltered HTML (on a single site) gets the free texts of a mapping
+	 * sanitized (operator decision of 2026-12-08): a feed is read by other systems, so its texts never depend on
+	 * the capability of who saved them.
 	 */
-	public function test_free_texts_are_kept_with_unfiltered_html() {
+	public function test_free_texts_are_sanitized_also_with_unfiltered_html() {
 		$this->assertTrue( current_user_can( 'unfiltered_html' ) );
 		$feed = $this->feed();
 
 		$this->submit( $feed, $this->fields( array( 'mapping' => $this->free_texts_json() ) ) );
 
 		$rows = Feed_Meta::mapping( $feed )['rows'];
-		$this->assertSame( '<script src="https://example.org/unsafe.js"></script><b>{core.title}</b>', $rows[0]['templates']['*'] );
-		$this->assertSame( 'R&D <img src=x onerror=alert(1)>', $rows[1]['values']['*'] );
-		$this->assertSame( '<notallowed>a</notallowed>', $rows[2]['cases'][0]['match'] );
+		$this->assertSame( '<b>{core.title}</b>', $rows[0]['templates']['*'] );
+		$this->assertSame( 'R&D ', $rows[1]['values']['*'] );
+		$this->assertSame( 'a', $rows[2]['cases'][0]['match'] );
+		$this->assertSame( 'b', $rows[2]['cases'][0]['output']['fixed'] );
+
+		// Written without the editor, the meta is sanitized by its own callback.
+		update_post_meta( $feed, Feed_Meta::META_MAPPING, wp_slash( $this->free_texts_json() ) );
+		$this->assertSame( '<b>{core.title}</b>', Feed_Meta::mapping( $feed )['rows'][0]['templates']['*'] );
 	}
 
 	/**

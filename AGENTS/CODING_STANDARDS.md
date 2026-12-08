@@ -112,8 +112,8 @@ https://developer.wordpress.org/apis/security/validating/, https://developer.wor
   allowed one is refused, never repaired (`sanitize_key()` would turn `PUBLIC` into `public`).
 - **Structured input** (the JSON of a mapping; WordPress.org reviews of 2026-11-28 and 2026-12-02): never store the
   submitted text. A valid mapping is rebuilt by the validator from closed lists (rules, types, sources, options);
-  its free texts (values, templates, texts to match, fixed outputs) are sanitized when the user cannot post
-  unfiltered HTML (`Feed_Meta::sanitize_free_texts()`): HTML texts through `wp_kses_post()`, as WordPress does for
+  its free texts (values, templates, texts to match, fixed outputs) are sanitized for every user, also with
+  `unfiltered_html` (`Feed_Meta::sanitize_free_texts()`; operator decision of 2026-12-08): HTML texts through `wp_kses_post()`, as WordPress does for
   post content, the others as plain text without tags that keeps `&` and `<`; the result is validated again.
   A refused mapping is not stored at all: only its errors, reduced to a row number and two keys, without the
   names the user typed. Numbers must be finite (`1e400` is refused).
