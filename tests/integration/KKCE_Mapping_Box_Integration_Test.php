@@ -270,8 +270,9 @@ class KKCE_Mapping_Box_Integration_Test extends WP_UnitTestCase {
 			$values = array(
 				'quote' => 'He said &quot;hi&quot;',
 				'amp'   => '<p>Tom &amp; Jerry</p>',
-				'tags'  => '&lt;main&gt; &#039;single&#039;',
-				'plain' => 'No entity, "quotes" & <b>tags</b>',
+				// Forms that wp_kses_post(), run on every save, keeps unchanged (it writes `&#39;` and `&amp;`).
+				'tags'  => '&lt;main&gt; &#39;single&#39;',
+				'plain' => 'No entity, "quotes" and <b>tags</b>',
 			);
 			$rows   = array();
 			foreach ( $values as $key => $value ) {
