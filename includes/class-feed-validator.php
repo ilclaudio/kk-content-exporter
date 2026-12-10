@@ -178,6 +178,17 @@ final class Feed_Validator {
 	}
 
 	/**
+	 * Tells whether a value is written as a whole number: an integer, or a string that `FILTER_VALIDATE_INT`
+	 * reads as one. Forms such as `1e1`, `2.0` or `1e400` are not, even if PHP can read them as a number.
+	 *
+	 * @param mixed $value Value to check.
+	 * @return bool
+	 */
+	public static function is_whole_number( $value ): bool {
+		return is_int( $value ) || ( is_string( $value ) && is_int( filter_var( $value, FILTER_VALIDATE_INT ) ) );
+	}
+
+	/**
 	 * Validates the access: exactly `public` or `authenticated`.
 	 *
 	 * Anything else is refused and never guessed, so that a damaged or tampered value cannot open a

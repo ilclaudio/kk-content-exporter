@@ -10,6 +10,7 @@ use KKCE\Admin\Feed_List;
 use KKCE\Admin\Guide_Page;
 use KKCE\Admin\Mapping_Box;
 use KKCE\Admin\Settings_Page;
+use KKCE\Feed_Post_Type;
 use KKCE\Settings;
 
 /**
@@ -132,6 +133,23 @@ class KKCE_Translated_Strings_Integration_Test extends WP_UnitTestCase {
 		$this->assertCount( 2, $items );
 		foreach ( $items as $item ) {
 			$this->assert_escaped( $item[0], (string) $item[2] );
+		}
+	}
+
+	/**
+	 * The labels of the feed post type that WordPress prints as they are: in the submenu, in the list table
+	 * and in its search box.
+	 */
+	public function test_printed_post_type_labels_are_escaped() {
+		Feed_Post_Type::register();
+		$labels = get_post_type_object( Feed_Post_Type::POST_TYPE )->labels;
+
+		// Registered again without the markup translation, so that the next tests see the usual labels.
+		remove_all_filters( 'gettext' );
+		Feed_Post_Type::register();
+
+		foreach ( array( 'add_new_item', 'search_items', 'not_found', 'not_found_in_trash', 'all_items' ) as $label ) {
+			$this->assert_escaped( $labels->$label, $label );
 		}
 	}
 }

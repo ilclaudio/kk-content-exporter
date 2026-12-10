@@ -14,12 +14,14 @@ follows [Semantic Versioning](https://semver.org/). The version of the first ent
 - Clarify feed status notices, confirm settings saves and correct post type filter behavior.
 - List hidden custom fields without values and disable feeds restored by code or WP-CLI.
 - Complete uninstall cleanup of stored editor errors.
+- Ignore Unicode spaces at the ends of lookup and condition inputs, as the editor does.
 ### Security
 - Strengthen configuration validation and preserve settings on invalid submissions.
 - Apply mapping text sanitization in preview and save for every user.
 - Harden HTML output, template URL protocols and sensitive-field confirmations.
 - Escape translated admin labels and notices.
 - Resolve feeds from their URL and reject unavailable requested languages.
+- Refuse non-canonical numbers and list forms in REST parameters and feed post type submissions.
 
 ## [1.0.2] - 2026-12-03
 ### Security

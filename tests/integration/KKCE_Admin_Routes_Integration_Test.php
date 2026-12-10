@@ -231,6 +231,7 @@ class KKCE_Admin_Routes_Integration_Test extends WP_UnitTestCase {
 		$this->assertSame( 400, $this->catalog( array( 'post_types' => array() ) )->get_status() );
 		$this->assertSame( 400, $this->catalog( array( 'post_types' => array( 'Bad Type' ) ) )->get_status() );
 		$this->assertSame( 400, $this->catalog( array( 'post_types' => array( str_repeat( 'a', 21 ) ) ) )->get_status() );
+		$this->assertSame( 400, $this->catalog( array( 'post_types' => 'post,page' ) )->get_status(), 'comma-separated text' );
 	}
 
 	/**
@@ -348,6 +349,7 @@ class KKCE_Admin_Routes_Integration_Test extends WP_UnitTestCase {
 		$this->assertSame( 400, $this->preview( array( 'mapping' => $mapping ) )->get_status() );
 		$this->assertSame( 400, $this->preview( array( 'mapping' => $mapping, 'post_types' => array( 'post' ), 'post_id' => 0 ) )->get_status() );
 		$this->assertSame( 400, $this->preview( array( 'mapping' => $mapping, 'post_types' => array( 'post' ), 'post_id' => 'abc' ) )->get_status() );
+		$this->assertSame( 400, $this->preview( array( 'mapping' => $mapping, 'post_types' => array( 'post' ), 'post_id' => '1e400' ) )->get_status() );
 	}
 
 	/**

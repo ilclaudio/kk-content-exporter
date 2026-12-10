@@ -568,6 +568,7 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 			'post type with an octet'    => array( 'post_types', array( 'post%20' ), 'not_allowed' ),
 			'post type with a break'     => array( 'post_types', array( "post\n" ), 'not_allowed' ),
 			'post type as a nested list' => array( 'post_types', array( array( 'post' ) ), 'not_allowed' ),
+			'post types as a keyed map'  => array( 'post_types', array( 'x' => 'page' ), 'not_allowed' ),
 			'items per page with a tag'  => array( 'per_page', '5<b>0', 'not_integer' ),
 			'items per page as a list'   => array( 'per_page', array( '50' ), 'not_integer' ),
 			'status with a tag'          => array( 'active', '1<b>', 'not_allowed' ),

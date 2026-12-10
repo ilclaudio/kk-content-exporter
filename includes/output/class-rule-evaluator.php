@@ -393,7 +393,7 @@ final class Rule_Evaluator {
 		}
 
 		if ( is_string( $input ) && null !== $value && ! self::is_empty( $value ) && is_array( $row['cases'] ?? null ) ) {
-			$text = trim( self::as_text( $value, null === $declared ? null : $declared( $input ), $origin ) );
+			$text = self::trim_spaces( self::as_text( $value, null === $declared ? null : $declared( $input ), $origin ) );
 			foreach ( $row['cases'] as $case ) {
 				if ( is_array( $case ) && ( $case['match'] ?? null ) === $text ) {
 					return self::output( $case['output'] ?? null, $write, $confirmed );
@@ -485,7 +485,7 @@ final class Rule_Evaluator {
 			return self::absent();
 		}
 
-		$text = static fn( $item ): string => $empty ? '' : trim( self::as_text( $item, null === $declared ? null : $declared( $input ), $origin ) );
+		$text = static fn( $item ): string => $empty ? '' : self::trim_spaces( self::as_text( $item, null === $declared ? null : $declared( $input ), $origin ) );
 
 		$true = match ( $operator ) {
 			'empty'      => $empty,
@@ -523,7 +523,7 @@ final class Rule_Evaluator {
 
 		if ( is_array( $value ) ) {
 			foreach ( $value as $item ) {
-				if ( trim( self::as_text( $item, null, $origin ) ) === $needle ) {
+				if ( self::trim_spaces( self::as_text( $item, null, $origin ) ) === $needle ) {
 					return true;
 				}
 			}
@@ -629,14 +629,26 @@ final class Rule_Evaluator {
 	}
 
 	/**
-	 * Whether a value is empty: an empty string, a string of spaces, an empty list. `0`, `"0"` and `false`
+	 * Whether a value is empty: an empty string, a string of spaces (Unicode spaces included), an empty list. `0`, `"0"` and `false`
 	 * are values.
 	 *
 	 * @param mixed $value Value.
 	 * @return bool
 	 */
 	private static function is_empty( $value ): bool {
-		return array() === $value || ( is_string( $value ) && '' === trim( $value ) );
+		return array() === $value || ( is_string( $value ) && '' === self::trim_spaces( $value ) );
+	}
+
+	/**
+	 * Removes the spaces at the ends of a text, the same ones as JavaScript `String.prototype.trim()` in the
+	 * editor: the ASCII spaces, the no-break space and the other Unicode spaces, the byte order mark. A text that
+	 * is not valid UTF-8 loses only the ASCII spaces.
+	 *
+	 * @param string $text Text.
+	 * @return string
+	 */
+	private static function trim_spaces( string $text ): string {
+		return preg_replace( '/^[\s\p{Z}\x{FEFF}]+|[\s\p{Z}\x{FEFF}]+$/u', '', $text ) ?? trim( $text );
 	}
 
 	/**

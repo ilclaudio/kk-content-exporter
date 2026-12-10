@@ -7,6 +7,7 @@
 
 namespace KKCE\Admin;
 
+use KKCE\Arrays;
 use KKCE\Feed_Form;
 use KKCE\Feed_Meta;
 use KKCE\Feed_Post_Type;
@@ -335,23 +336,23 @@ final class Feed_Editor {
 		// when it has the expected form and false otherwise (a list included); Feed_Form then compares it strictly
 		// with the allowed values.
 
-		// No checkbox checked sends nothing: an empty list. A value that is not a list (a tampered request)
-		// becomes null, which the validation refuses, keeping the saved list. An element that is not a post type key
-		// becomes false, which refuses the whole list.
+		// No checkbox checked sends nothing: an empty list. A value that is not a list (a tampered request: a
+		// scalar or a map with keys) becomes null, which the validation refuses, keeping the saved list. An element
+		// that is not a post type key becomes false, which refuses the whole list.
 		$post_types = array();
 		if ( isset( $_POST[ self::FIELD ]['post_types'] ) ) {
-			$post_types = is_array( $_POST[ self::FIELD ]['post_types'] )
-				? array_values(
-					(array) filter_var(
-						wp_unslash( $_POST[ self::FIELD ]['post_types'] ),
-						FILTER_VALIDATE_REGEXP,
-						array(
-							'options' => array( 'regexp' => Feed_Validator::POST_TYPE_PATTERN ),
-							'flags'   => FILTER_REQUIRE_ARRAY,
-						)
+			// FILTER_REQUIRE_ARRAY keeps the keys, so the shape is checked on the filtered value.
+			$filtered   = is_array( $_POST[ self::FIELD ]['post_types'] )
+				? filter_var(
+					wp_unslash( $_POST[ self::FIELD ]['post_types'] ),
+					FILTER_VALIDATE_REGEXP,
+					array(
+						'options' => array( 'regexp' => Feed_Validator::POST_TYPE_PATTERN ),
+						'flags'   => FILTER_REQUIRE_ARRAY,
 					)
 				)
 				: null;
+			$post_types = is_array( $filtered ) && Arrays::is_list( $filtered ) ? $filtered : null;
 		}
 
 		// Access: exactly one of the two values, otherwise '' (refused by Feed_Form).

@@ -113,11 +113,12 @@ final class Feed_Routes {
 						'type'        => 'string',
 					),
 					'page'            => array(
-						'description' => __( 'Page of the items, from 1.', 'kk-content-exporter' ),
-						'type'        => 'integer',
-						'minimum'     => 1,
-						'maximum'     => self::MAX_PAGE,
-						'default'     => 1,
+						'description'       => __( 'Page of the items, from 1.', 'kk-content-exporter' ),
+						'type'              => 'integer',
+						'minimum'           => 1,
+						'maximum'           => self::MAX_PAGE,
+						'default'           => 1,
+						'validate_callback' => array( self::class, 'validate_integer' ),
 					),
 					'per_page'        => array(
 						'description'       => __( 'Items per page; by default the value of the feed, at most the maximum of the settings.', 'kk-content-exporter' ),
@@ -241,6 +242,35 @@ final class Feed_Routes {
 	}
 
 	/**
+	 * Checks an integer argument: the schema of the route first, then the form of the value. Core reads
+	 * `1e1`, `2.0` and `1e400` as integers; they are refused here, never cast into another number.
+	 *
+	 * @param mixed           $value   Value of the parameter.
+	 * @param WP_REST_Request $request Request.
+	 * @param string          $param   Name of the parameter.
+	 *
+	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
+	 * @return true|WP_Error
+	 */
+	public static function validate_integer( $value, WP_REST_Request $request, string $param ) {
+		$valid = rest_validate_request_arg( $value, $request, $param );
+		if ( true !== $valid ) {
+			return $valid;
+		}
+
+		if ( ! Feed_Validator::is_whole_number( $value ) ) {
+			return new WP_Error(
+				'rest_invalid_param',
+				/* translators: %s: name of the request parameter. */
+				sprintf( __( '%s must be a whole number.', 'kk-content-exporter' ), $param ),
+				array( 'status' => 400 )
+			);
+		}
+
+		return true;
+	}
+
+	/**
 	 * Checks the requested items per page: a whole number of at least 1, not above the maximum of the settings.
 	 *
 	 * @param mixed           $value   Value of the parameter.
@@ -251,13 +281,13 @@ final class Feed_Routes {
 	 * @return true|WP_Error
 	 */
 	public static function validate_per_page( $value, WP_REST_Request $request, string $param ) {
-		$valid = rest_validate_request_arg( $value, $request, $param );
+		$valid = self::validate_integer( $value, $request, $param );
 		if ( true !== $valid ) {
 			return $valid;
 		}
 
 		$max = Settings::get()['max_per_page'];
-		if ( (int) $value > $max ) {
+		if ( Feed_Validator::ERROR_TOO_LARGE === Feed_Validator::validate_per_page( $value, $max ) ) {
 			return new WP_Error(
 				'rest_invalid_param',
 				/* translators: %d: maximum items per page set in the settings of the plugin. */

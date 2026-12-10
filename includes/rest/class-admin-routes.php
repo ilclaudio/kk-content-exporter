@@ -7,6 +7,7 @@
 
 namespace KKCE\Rest;
 
+use KKCE\Arrays;
 use KKCE\Feed_Meta;
 use KKCE\Feed_Post_Type;
 use KKCE\Output\Item_Exporter;
@@ -86,13 +87,14 @@ final class Admin_Routes {
 				'args'                => array(
 					'post_types' => self::post_types_arg(),
 					'meta_keys'  => array(
-						'description' => __( 'Post meta keys to list as well, for example keys that the administrator typed.', 'kk-content-exporter' ),
-						'type'        => 'array',
-						'maxItems'    => self::MAX_META_KEYS,
-						'items'       => array(
+						'description'       => __( 'Post meta keys to list as well, for example keys that the administrator typed.', 'kk-content-exporter' ),
+						'type'              => 'array',
+						'maxItems'          => self::MAX_META_KEYS,
+						'items'             => array(
 							'type'      => 'string',
 							'maxLength' => Meta_Keys::MAX_LENGTH,
 						),
+						'validate_callback' => array( self::class, 'validate_list' ),
 					),
 				),
 			)
@@ -121,9 +123,10 @@ final class Admin_Routes {
 						'pattern'     => self::POST_TYPE_PATTERN,
 					),
 					'post_id'    => array(
-						'description' => __( 'Item to preview; without it, the latest published item of every post type.', 'kk-content-exporter' ),
-						'type'        => 'integer',
-						'minimum'     => 1,
+						'description'       => __( 'Item to preview; without it, the latest published item of every post type.', 'kk-content-exporter' ),
+						'type'              => 'integer',
+						'minimum'           => 1,
+						'validate_callback' => array( Feed_Routes::class, 'validate_integer' ),
 					),
 				),
 			)
@@ -156,16 +159,41 @@ final class Admin_Routes {
 	 */
 	private static function post_types_arg(): array {
 		return array(
-			'description' => __( 'Post types of the feed.', 'kk-content-exporter' ),
-			'type'        => 'array',
-			'required'    => true,
-			'minItems'    => 1,
-			'maxItems'    => self::MAX_POST_TYPES,
-			'items'       => array(
+			'description'       => __( 'Post types of the feed.', 'kk-content-exporter' ),
+			'type'              => 'array',
+			'required'          => true,
+			'minItems'          => 1,
+			'maxItems'          => self::MAX_POST_TYPES,
+			'items'             => array(
 				'type'    => 'string',
 				'pattern' => self::POST_TYPE_PATTERN,
 			),
+			'validate_callback' => array( self::class, 'validate_list' ),
 		);
+	}
+
+	/**
+	 * Checks a list argument: only a list is accepted. Core would turn a comma-separated text into a list;
+	 * the editor always sends a list, so any other form is refused, never repaired.
+	 *
+	 * @param mixed           $value   Value of the parameter.
+	 * @param WP_REST_Request $request Request.
+	 * @param string          $param   Name of the parameter.
+	 *
+	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
+	 * @return true|WP_Error
+	 */
+	public static function validate_list( $value, WP_REST_Request $request, string $param ) {
+		if ( ! is_array( $value ) || ! Arrays::is_list( $value ) ) {
+			return new WP_Error(
+				'rest_invalid_param',
+				/* translators: %s: name of the request parameter. */
+				sprintf( __( '%s must be a list.', 'kk-content-exporter' ), $param ),
+				array( 'status' => 400 )
+			);
+		}
+
+		return rest_validate_request_arg( $value, $request, $param );
 	}
 
 	/**

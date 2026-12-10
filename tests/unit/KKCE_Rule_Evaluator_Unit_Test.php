@@ -772,6 +772,8 @@ class KKCE_Rule_Evaluator_Unit_Test extends KKCE_Unit_Test_Case {
 
 		$this->assertSame( 'open', Rule_Evaluator::evaluate( $row, 'post', $this->reader( array( 'meta.status' => '  Open ' ) ) )['value'] );
 		$this->assertFalse( Rule_Evaluator::evaluate( $row, 'post', $this->reader( array( 'meta.status' => 'open' ) ) )['present'], 'Case matters.' );
+		$this->assertSame( 'open', Rule_Evaluator::evaluate( $row, 'post', $this->reader( array( 'meta.status' => "Open\u{00A0}" ) ) )['value'], 'No-break space.' );
+		$this->assertSame( 'open', Rule_Evaluator::evaluate( $row, 'post', $this->reader( array( 'meta.status' => "\u{3000}Open" ) ) )['value'], 'Ideographic space.' );
 		$this->assertSame( 'zero', Rule_Evaluator::evaluate( $row, 'post', $this->reader( array( 'meta.status' => 0 ) ) )['value'] );
 		$this->assertSame( 'no', Rule_Evaluator::evaluate( array_merge( $row, array( 'inputs' => array( '*' => 'meta.flag' ) ) ), 'post', $this->reader( array( 'meta.flag' => false ) ), $declared )['value'] );
 	}
@@ -953,12 +955,15 @@ class KKCE_Rule_Evaluator_Unit_Test extends KKCE_Unit_Test_Case {
 			'empty: missing'              => array( 'empty', null, null, 'yes' ),
 			'empty: empty text'           => array( 'empty', null, '  ', 'yes' ),
 			'empty: empty list'           => array( 'empty', null, array(), 'yes' ),
+			'empty: no-break spaces'      => array( 'empty', null, "\u{00A0}\u{00A0}", 'yes' ),
 			'empty: zero is a value'      => array( 'empty', null, 0, 'no' ),
 			'not empty: false is a value' => array( 'not_empty', null, false, 'yes' ),
 			'not empty: list'             => array( 'not_empty', null, array( 'a' ), 'yes' ),
 			'not empty: missing'          => array( 'not_empty', null, null, 'no' ),
 			'equals: same text'           => array( 'equals', array( 'Open' ), ' Open ', 'yes' ),
 			'equals: case matters'        => array( 'equals', array( 'Open' ), 'open', 'no' ),
+			'equals: no-break space'      => array( 'equals', array( 'Open' ), "Open\u{00A0}", 'yes' ),
+			'equals: ideographic space'   => array( 'equals', array( 'Open' ), "Open\u{3000}", 'yes' ),
 			'equals: number as text'      => array( 'equals', array( '0' ), 0, 'yes' ),
 			'equals: missing'             => array( 'equals', array( 'Open' ), null, 'no' ),
 			'not equals: other text'      => array( 'not_equals', array( 'Open' ), 'Closed', 'yes' ),
@@ -966,8 +971,10 @@ class KKCE_Rule_Evaluator_Unit_Test extends KKCE_Unit_Test_Case {
 			'not equals: missing'         => array( 'not_equals', array( 'Open' ), null, 'yes' ),
 			'one of: listed'              => array( 'one_of', array( 'Theatre', 'Music' ), 'Music', 'yes' ),
 			'one of: not listed'          => array( 'one_of', array( 'Theatre', 'Music' ), 'Dance', 'no' ),
+			'one of: no-break space'      => array( 'one_of', array( 'Theatre', 'Music' ), "Music\u{00A0}", 'yes' ),
 			'contains: element of a list' => array( 'contains', array( 'Events' ), array( 'News', 'Events' ), 'yes' ),
 			'contains: not in the list'   => array( 'contains', array( 'Events' ), array( 'News' ), 'no' ),
+			'contains: spaced element'    => array( 'contains', array( 'Events' ), array( "Events\u{3000}" ), 'yes' ),
 			'contains: single value'      => array( 'contains', array( 'Events' ), 'Events', 'yes' ),
 			'contains: part of a text'    => array( 'contains', array( 'Breaking' ), 'Breaking: storm hits city', 'yes' ),
 			'contains: text not found'    => array( 'contains', array( 'storm' ), 'Sunny day', 'no' ),

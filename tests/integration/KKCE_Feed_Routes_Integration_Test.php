@@ -1099,6 +1099,12 @@ class KKCE_Feed_Routes_Integration_Test extends WP_UnitTestCase {
 			'decimal page'      => array( array( 'page' => '1.5' ) ),
 			'per_page zero'     => array( array( 'per_page' => '0' ) ),
 			'per_page as text'  => array( array( 'per_page' => 'all' ) ),
+			// Forms that core reads as integers but that are not written as one: refused, never cast.
+			'per_page overflow' => array( array( 'per_page' => '1e400' ) ),
+			'per_page exponent' => array( array( 'per_page' => '1e1' ) ),
+			'per_page decimal'  => array( array( 'per_page' => '2.0' ) ),
+			'page exponent'     => array( array( 'page' => '1e1' ) ),
+			'page decimal'      => array( array( 'page' => '2.0' ) ),
 		);
 	}
 

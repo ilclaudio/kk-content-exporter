@@ -270,8 +270,9 @@ class KKCE_Mapping_Box_Integration_Test extends WP_UnitTestCase {
 			$values = array(
 				'quote' => 'He said &quot;hi&quot;',
 				'amp'   => '<p>Tom &amp; Jerry</p>',
-				// Forms that wp_kses_post(), run on every save, keeps unchanged (it writes `&#39;` and `&amp;`).
-				'tags'  => '&lt;main&gt; &#39;single&#39;',
+				// Named entities only: wp_kses_post(), run on every save, keeps them on every WordPress version, while
+				// it writes a numeric one differently (`&#039;` on WordPress 6.4, `&#39;` on 7.2). The label below keeps one.
+				'tags'  => '&lt;main&gt; &amp;lt;b&amp;gt;',
 				'plain' => 'No entity, "quotes" and <b>tags</b>',
 			);
 			$rows   = array();

@@ -188,7 +188,8 @@ final class Feed_Post_Type {
 	}
 
 	/**
-	 * Labels of the post type.
+	 * Labels of the post type. WordPress prints `add_new_item`, `search_items`, `not_found`, `not_found_in_trash`
+	 * and `all_items` without escaping them (submenu, list table, search box): those are escaped here.
 	 *
 	 * @return array<string, string>
 	 */
@@ -198,14 +199,14 @@ final class Feed_Post_Type {
 			'singular_name'      => __( 'Feed', 'kk-content-exporter' ),
 			'menu_name'          => __( 'Content Exporter', 'kk-content-exporter' ),
 			'add_new'            => __( 'Add New', 'kk-content-exporter' ),
-			'add_new_item'       => __( 'Add New Feed', 'kk-content-exporter' ),
+			'add_new_item'       => esc_html__( 'Add New Feed', 'kk-content-exporter' ),
 			'edit_item'          => __( 'Edit Feed', 'kk-content-exporter' ),
 			'new_item'           => __( 'New Feed', 'kk-content-exporter' ),
 			'view_item'          => __( 'View Feed', 'kk-content-exporter' ),
-			'search_items'       => __( 'Search Feeds', 'kk-content-exporter' ),
-			'not_found'          => __( 'No feeds found.', 'kk-content-exporter' ),
-			'not_found_in_trash' => __( 'No feeds found in Trash.', 'kk-content-exporter' ),
-			'all_items'          => __( 'All Feeds', 'kk-content-exporter' ),
+			'search_items'       => esc_html__( 'Search Feeds', 'kk-content-exporter' ),
+			'not_found'          => esc_html__( 'No feeds found.', 'kk-content-exporter' ),
+			'not_found_in_trash' => esc_html__( 'No feeds found in Trash.', 'kk-content-exporter' ),
+			'all_items'          => esc_html__( 'All Feeds', 'kk-content-exporter' ),
 		);
 	}
 }
