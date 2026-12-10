@@ -95,7 +95,8 @@ final class Feed_Post_Type {
 		// The slug it would get back if no other feed used it.
 		$wanted = Feed_Form::kept_slug( $stored, $proposed, $previous, $status, '__return_false' );
 		if ( '' === $kept && '' !== $wanted ) {
-			update_post_meta( $post_id, Feed_Meta::META_TAKEN_SLUG, $wanted );
+			// Taken from the stored post_name, already a slug: sanitized again in case other code stored another value.
+			update_post_meta( $post_id, Feed_Meta::META_TAKEN_SLUG, sanitize_title( $wanted ) );
 		}
 
 		$data['post_name'] = $kept;
