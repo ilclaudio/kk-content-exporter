@@ -721,7 +721,7 @@ final class Feed_Editor {
 			'slug.reserved'       => __( 'This slug is reserved. Choose another one.', 'kk-content-exporter' ),
 			'slug.taken'          => __( 'Another feed already uses this slug.', 'kk-content-exporter' ),
 			'post_types.empty'    => __( 'Choose at least one source post type.', 'kk-content-exporter' ),
-			'post_types.not_allowed' =>__( 'One of the source post types is not available. The previous sources were kept.', 'kk-content-exporter' ),
+			'post_types.not_allowed' => __( 'One of the source post types is not available. The previous sources were kept.', 'kk-content-exporter' ),
 			'access.not_allowed'  => __( 'The access value is not valid. The previous access was kept.', 'kk-content-exporter' ),
 			'active.not_allowed'  => __( 'The status value is not valid. The previous status was kept.', 'kk-content-exporter' ),
 			'per_page.too_large'  => sprintf(

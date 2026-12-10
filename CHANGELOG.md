@@ -15,6 +15,7 @@ follows [Semantic Versioning](https://semver.org/). The version of the first ent
 - List hidden custom fields without values and disable feeds restored by code or WP-CLI.
 - Complete uninstall cleanup of stored editor errors.
 - Ignore Unicode spaces at the ends of lookup and condition inputs, as the editor does.
+- Name the slug taken from a restored feed only when it is a valid slug.
 ### Security
 - Strengthen configuration validation and preserve settings on invalid submissions.
 - Apply mapping text sanitization in preview and save for every user.

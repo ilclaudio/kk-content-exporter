@@ -94,9 +94,10 @@ final class Feed_Post_Type {
 
 		// The slug it would get back if no other feed used it.
 		$wanted = Feed_Form::kept_slug( $stored, $proposed, $previous, $status, '__return_false' );
-		if ( '' === $kept && '' !== $wanted ) {
-			// Taken from the stored post_name, already a slug: sanitized again in case other code stored another value.
-			update_post_meta( $post_id, Feed_Meta::META_TAKEN_SLUG, sanitize_title( $wanted ) );
+		// Taken from the stored post_name, which other code can write in any form: kept only when it is exactly a
+		// valid slug, never repaired into another one that no feed uses.
+		if ( '' === $kept && Feed_Validator::VALID === Feed_Validator::validate_slug( $wanted, array() ) ) {
+			update_post_meta( $post_id, Feed_Meta::META_TAKEN_SLUG, $wanted );
 		}
 
 		$data['post_name'] = $kept;

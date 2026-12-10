@@ -83,7 +83,7 @@ final class Uninstaller {
 		global $wpdb;
 
 		// Uninstall-only discovery has no core API and must read current rows without caching.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- No core API enumerates transients; uninstall only, prepared query of the two editor prefixes.
 		$option_names = $wpdb->get_col(
 			$wpdb->prepare(
 				'SELECT option_name FROM %i WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s',

@@ -128,6 +128,30 @@ class KKCE_Feed_Slug_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Regression: the slug that a restored feed could not get back is kept for the editor only when it is a valid
+	 * slug. A `post_name` written by other code (here `News`, found by the case-insensitive lookup of another feed)
+	 * is not repaired into another slug (`news`), which no feed uses and which the editor would name as taken.
+	 */
+	public function test_a_taken_slug_that_is_not_valid_is_not_kept() {
+		global $wpdb;
+
+		$first = $this->feed( 'first' );
+		wp_trash_post( $first );
+		$second = $this->feed( 'second' );
+
+		// Direct writes, as code that bypasses wp_insert_post() could do.
+		$wpdb->update( $wpdb->posts, array( 'post_name' => 'News__trashed' ), array( 'ID' => $first ) );
+		$wpdb->update( $wpdb->posts, array( 'post_name' => 'News' ), array( 'ID' => $second ) );
+		clean_post_cache( $first );
+		clean_post_cache( $second );
+
+		wp_untrash_post( $first );
+
+		$this->assertSame( '', get_post( $first )->post_name, 'The restored feed does not take the address of the other one.' );
+		$this->assertSame( '', get_post_meta( $first, '_kkce_taken_slug', true ), 'A slug that is not valid is not kept, nor repaired.' );
+	}
+
+	/**
 	 * Regression: a feed taken out of the trash by code (`wp_update_post()` with a new status, as WP-CLI or another
 	 * plugin can do) does not go through `wp_untrash_post()`, yet it starts disabled like any restored feed.
 	 */
