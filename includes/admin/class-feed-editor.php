@@ -319,7 +319,7 @@ final class Feed_Editor {
 		// The fields must arrive as a set of fields. Anything else (a tampered request) is refused as a whole and
 		// reported: the feed keeps every saved value, instead of reading every field as absent and being disabled.
 		// Unknown names inside the set are ignored, never stored (exception recorded in CODING_STANDARDS).
-		if ( isset( $_POST[ self::FIELD ] ) && ! is_array( $_POST[ self::FIELD ] ) ) {
+		if ( ! isset( $_POST[ self::FIELD ] ) || ! is_array( $_POST[ self::FIELD ] ) ) {
 			$current              = self::current_values( $post_id );
 			self::$pending_id     = $post_id;
 			self::$pending_values = $current;

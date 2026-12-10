@@ -58,7 +58,9 @@ final class Item_Exporter {
 			$GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Block context and template tags require the target post; restored in finally.
 			setup_postdata( $post );
 
-			return Rule_Evaluator::evaluate_mapping( $mapping, $post->post_type, $read, self::declared_types( array() === $post_types ? array( $post->post_type ) : $post_types ), self::origin() );
+			$item = Rule_Evaluator::evaluate_mapping( $mapping, $post->post_type, $read, self::declared_types( array() === $post_types ? array( $post->post_type ) : $post_types ), self::origin() );
+
+			return self::filter_template_urls( $item, $mapping );
 		} finally {
 			// Restore the exact previous loop state, including unset globals and explicit nulls.
 			foreach ( $context_names as $kkce_context_name ) {
@@ -71,6 +73,30 @@ final class Item_Exporter {
 			}
 			wp_set_current_user( $previous );
 		}
+	}
+
+	/**
+	 * The values of the templates of type HTML with only allowed protocols in their URL attributes
+	 * (`Url_Protocol_Filter`): a placeholder can write a value into an `href` written by the administrator.
+	 * Other rows write a whole value, never inside an attribute of the administrator, and are not changed.
+	 *
+	 * @param array<string, mixed> $item    Exported object of the item.
+	 * @param array<mixed>         $mapping Mapping of the feed (canonical form).
+	 * @return array<string, mixed>
+	 */
+	private static function filter_template_urls( array $item, array $mapping ): array {
+		foreach ( is_array( $mapping['rows'] ?? null ) ? $mapping['rows'] : array() as $row ) {
+			if ( ! is_array( $row ) || 'template' !== ( $row['kind'] ?? null ) || 'html' !== ( $row['type'] ?? null ) ) {
+				continue;
+			}
+
+			$key = $row['key'] ?? null;
+			if ( is_string( $key ) && is_string( $item[ $key ] ?? null ) ) {
+				$item[ $key ] = Url_Protocol_Filter::filter( $item[ $key ] );
+			}
+		}
+
+		return $item;
 	}
 
 	/**

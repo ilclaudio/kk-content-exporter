@@ -26,9 +26,11 @@ defined( 'ABSPATH' ) || exit;
  *   by a source in an active scope of the row; entries for unread post types do not contribute options.
  * - the saved form of the mapping (`\uXXXX` for the characters that are not ASCII, as `wp_json_encode()`
  *   writes it) must stay within `Mapping::MAX_BYTES`, otherwise the meta sanitizer would store nothing.
+ * - fixed row values must not be empty strings: the editor omits them when serializing. Check this on
+ *   submission, also after sanitizing, while keeping existing stored mappings readable.
  *
  * Errors use the shape of `Mapping_Validator::validate()`: codes `unknown` (source not in the catalog), `list`
- * and `not_allowed` (option), on the field that uses the source, once per field.
+ * and `not_allowed` (option), on the field that uses the source, once per field; `empty` for fixed values.
  *
  * Pure logic: no WordPress function is called.
  */
@@ -163,6 +165,9 @@ final class Catalog_Validator {
 	 */
 	private static function row_errors( array $row, Catalog $catalog ): array {
 		$errors = array();
+		if ( 'fixed' === $row['kind'] && in_array( '', (array) $row['values'], true ) ) {
+			$errors[] = array( 'values', 'empty' );
+		}
 
 		foreach ( Mapping::row_sources( $row ) as list( $field, $scope, $source ) ) {
 			$types = $catalog->types_for( $source, $scope );

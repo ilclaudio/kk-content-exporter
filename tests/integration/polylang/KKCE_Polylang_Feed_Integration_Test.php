@@ -200,6 +200,35 @@ class KKCE_Polylang_Feed_Integration_Test extends KKCE_Polylang_Test_Case {
 	}
 
 	/**
+	 * A known language whose term cannot be read must not return an unfiltered feed.
+	 */
+	public function test_a_known_language_without_a_term_gives_400() {
+		$this->translated_post( 'en' );
+		$this->translated_post( 'it' );
+		$this->feed( 'news' );
+		$this->assertContains( 'en', pll_languages_list() );
+
+		$missing_term = static function ( $terms, $query ) {
+			if ( in_array( 'language', (array) $query->query_vars['taxonomy'], true ) && in_array( 'en', (array) $query->query_vars['slug'], true ) ) {
+				return array();
+			}
+
+			return $terms;
+		};
+		add_filter( 'terms_pre_query', $missing_term, 10, 2 );
+		try {
+			$this->assertFalse( get_term_by( 'slug', 'en', 'language' ) );
+			$response = $this->get( 'news', array( 'lang' => 'en' ) );
+		} finally {
+			remove_filter( 'terms_pre_query', $missing_term, 10 );
+		}
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'rest_invalid_param', $response->as_error()->get_error_code() );
+		$this->assertArrayHasKey( 'lang', $response->get_data()['data']['params'] );
+	}
+
+	/**
 	 * A language sent as a list (`lang[]=en`) is refused, also when it holds a language the site has.
 	 */
 	public function test_a_language_sent_as_a_list_gives_400() {

@@ -27,7 +27,7 @@ final class Uninstaller {
 	private const BATCH = 100;
 
 	/**
-	 * Removes the feeds with their meta, the settings and the capability, if the setting asks for it.
+	 * Removes the feeds with their meta, editor error transients, settings and capability when requested.
 	 *
 	 * @return void
 	 */
@@ -37,6 +37,7 @@ final class Uninstaller {
 		}
 
 		self::delete_feeds();
+		self::delete_editor_transients();
 		delete_option( Settings::OPTION );
 		self::remove_capability();
 	}
@@ -67,6 +68,46 @@ final class Uninstaller {
 			}
 			// A round that deleted nothing would repeat forever.
 		} while ( array() !== $feeds && $deleted > 0 );
+	}
+
+	/**
+	 * Deletes database-backed editor errors and their timeouts, including expired and orphaned rows.
+	 *
+	 * WordPress has no API to enumerate transient names. Only the two editor prefixes are queried,
+	 * then the exact user/feed ID suffix is checked before deletion through the option/transient APIs.
+	 * External caches cannot be enumerated portably: entries without database rows expire normally.
+	 *
+	 * @return void
+	 */
+	private static function delete_editor_transients(): void {
+		global $wpdb;
+
+		// Uninstall-only discovery has no core API and must read current rows without caching.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$option_names = $wpdb->get_col(
+			$wpdb->prepare(
+				'SELECT option_name FROM %i WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s',
+				$wpdb->options,
+				$wpdb->esc_like( '_transient_kkce_feed_errors_' ) . '%',
+				$wpdb->esc_like( '_transient_timeout_kkce_feed_errors_' ) . '%',
+				$wpdb->esc_like( '_transient_kkce_mapping_refused_' ) . '%',
+				$wpdb->esc_like( '_transient_timeout_kkce_mapping_refused_' ) . '%'
+			)
+		);
+
+		$keys = array();
+		foreach ( $option_names as $option_name ) {
+			if ( is_string( $option_name ) && 1 === preg_match( '/\A_transient_(?:timeout_)?(kkce_(?:feed_errors|mapping_refused)_[0-9]+_[0-9]+)\z/', $option_name, $matches ) ) {
+				$keys[ $matches[1] ] = true;
+			}
+		}
+
+		foreach ( array_keys( $keys ) as $key ) {
+			delete_transient( $key );
+			// Also remove orphaned timeouts and database rows left behind after switching to an external cache.
+			delete_option( '_transient_timeout_' . $key );
+			delete_option( '_transient_' . $key );
+		}
 	}
 
 	/**

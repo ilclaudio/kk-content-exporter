@@ -66,15 +66,23 @@ abstract class KKCE_Polylang_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Skips the test when Polylang did not start.
+	 * Skips the test when WordPress is older than the minimum of Polylang; fails when Polylang did not start on a
+	 * version it supports, so the suite is never green with nothing tested.
 	 *
 	 * @return void
 	 */
 	public function set_up() {
 		parent::set_up();
-		if ( ! function_exists( 'PLL' ) || ! function_exists( 'pll_set_post_language' ) ) {
-			$this->markTestSkipped( 'Polylang did not start: it needs WordPress ' . ( defined( 'PLL_MIN_WP_VERSION' ) ? PLL_MIN_WP_VERSION : '6.8' ) . ' or later.' );
+		if ( function_exists( 'PLL' ) && function_exists( 'pll_set_post_language' ) ) {
+			return;
 		}
+
+		$minimum = defined( 'PLL_MIN_WP_VERSION' ) ? PLL_MIN_WP_VERSION : '6.8';
+		if ( version_compare( $GLOBALS['wp_version'], $minimum, '<' ) ) {
+			$this->markTestSkipped( 'Polylang needs WordPress ' . $minimum . ' or later.' );
+		}
+
+		$this->fail( 'Polylang did not start on WordPress ' . $GLOBALS['wp_version'] . ', which it supports.' );
 	}
 
 	/**

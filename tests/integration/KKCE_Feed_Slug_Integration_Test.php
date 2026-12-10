@@ -126,4 +126,23 @@ class KKCE_Feed_Slug_Integration_Test extends WP_UnitTestCase {
 		$this->assertSame( 'news', get_post_meta( $first, '_kkce_taken_slug', true ), 'The slug it could not get back is kept for the editor.' );
 		$this->assertFalse( (bool) get_post_meta( $first, '_kkce_active', true ), 'It stays disabled.' );
 	}
+
+	/**
+	 * Regression: a feed taken out of the trash by code (`wp_update_post()` with a new status, as WP-CLI or another
+	 * plugin can do) does not go through `wp_untrash_post()`, yet it starts disabled like any restored feed.
+	 */
+	public function test_a_feed_taken_out_of_the_trash_by_code_is_disabled() {
+		$feed = $this->feed( 'news' );
+		wp_trash_post( $feed );
+
+		wp_update_post(
+			array(
+				'ID'          => $feed,
+				'post_status' => 'publish',
+			)
+		);
+
+		$this->assertSame( 'publish', get_post_status( $feed ) );
+		$this->assertFalse( (bool) get_post_meta( $feed, '_kkce_active', true ) );
+	}
 }

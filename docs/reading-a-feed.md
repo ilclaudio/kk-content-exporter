@@ -159,7 +159,8 @@ On a site with Polylang a feed returns the items of **every** language. Two ways
 
 With `lang`, the feed returns the items of that language and every item of the post types that Polylang does not
 translate; items of a translated post type without a language are left out. `lang` gives `400` on a site without
-Polylang or for a language the site does not have. WPML is not supported.
+Polylang or for a language the site does not have. If a known language can no longer be resolved, the request
+also gives `400`; the feed never falls back to all languages when `lang` was requested. WPML is not supported.
 
 ## Errors
 

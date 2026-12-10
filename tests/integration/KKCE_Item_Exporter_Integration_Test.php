@@ -392,6 +392,35 @@ class KKCE_Item_Exporter_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * In an HTML template a value written in a URL attribute cannot bring a protocol that WordPress does not
+	 * allow (`javascript:`, also typed with entities or control characters); allowed and relative URLs stay
+	 * as they are, and the same text outside an attribute is only text.
+	 */
+	public function test_html_templates_refuse_unsafe_protocols_in_url_attributes() {
+		$post = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+		add_post_meta( $post, 'link', 'javascript:alert(1)' );
+		add_post_meta( $post, 'encoded', 'java&#09;script&#58;alert(1)' );
+		add_post_meta( $post, 'image', 'https://example.org/a.jpg?x=1&y=2' );
+		add_post_meta( $post, 'relative', '/path/#top' );
+		$mapping = $this->mapping(
+			array(
+				array( 'key' => 'link', 'kind' => 'template', 'type' => 'html', 'templates' => array( '*' => '<a href="{meta.link}">{meta.link}</a>' ) ),
+				array( 'key' => 'encoded', 'kind' => 'template', 'type' => 'html', 'templates' => array( '*' => '<a href="{meta.encoded}">x</a>' ) ),
+				array( 'key' => 'allowed', 'kind' => 'template', 'type' => 'html', 'templates' => array( '*' => '<img src="{meta.image}" alt=""><a href="{meta.relative}">x</a>' ) ),
+				array( 'key' => 'text', 'kind' => 'template', 'type' => 'string', 'templates' => array( '*' => '{meta.link}' ) ),
+			)
+		);
+
+		$item = Item_Exporter::export( get_post( $post ), $mapping );
+
+		// The cleaned value depends on the WordPress version (recent ones pass URL attributes through esc_url()).
+		$this->assertMatchesRegularExpression( '#\A<a href="(?:http://)?alert\(1\)">javascript:alert\(1\)</a>\z#', $item['link'] );
+		$this->assertStringNotContainsString( 'script', $item['encoded'] );
+		$this->assertSame( '<img src="https://example.org/a.jpg?x=1&amp;y=2" alt=""><a href="/path/#top">x</a>', $item['allowed'] );
+		$this->assertSame( 'javascript:alert(1)', $item['text'] );
+	}
+
+	/**
 	 * A lookup table translates the post type of real items, uses a field as output and falls back to its
 	 * default; without a default and without a match the key is null.
 	 */

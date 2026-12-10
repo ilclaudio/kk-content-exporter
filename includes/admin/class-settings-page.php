@@ -172,6 +172,9 @@ final class Settings_Page {
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Content Exporter settings', 'kk-content-exporter' ); ?></h1>
 			<?php
+			// options.php stores "Settings saved." under `general`, which core prints only on the screens of the
+			// Settings menu: print it here too, then the errors of the fields.
+			settings_errors( 'general' );
 			settings_errors( Settings::OPTION );
 
 			foreach ( self::diagnostics() as $message ) {

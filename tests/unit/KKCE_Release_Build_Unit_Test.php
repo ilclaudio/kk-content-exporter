@@ -88,10 +88,10 @@ class KKCE_Release_Build_Unit_Test extends KKCE_Unit_Test_Case {
 	 * The safety net reports development files even without .distignore.
 	 */
 	public function test_forbidden_files_are_reported() {
-		$files = array( 'kk-content-exporter.php', 'tests/a.php', '.githooks/pre-commit', 'composer.json', 'AGENTS.md', 'includes/wp-tests-config.local.php', 'includes/class-plugin.php', 'vendor/autoload.php', 'package.json', 'package-lock.json', '.wp-env.e2etest.json', 'playwright.config.js', 'playwright-report/index.html', 'test-results/a/trace.zip', 'assets/js/package.json.md', 'languages/kk-content-exporter-it_IT.mo' );
+		$files = array( 'kk-content-exporter.php', 'tests/a.php', '.githooks/pre-commit', 'composer.json', 'AGENTS.md', 'includes/wp-tests-config.local.php', 'includes/class-plugin.php', 'vendor/autoload.php', 'package.json', 'package-lock.json', '.wp-env.e2etest.json', 'playwright.config.js', 'playwright-report/index.html', 'test-results/a/trace.zip', 'assets/js/package.json.md', 'languages/kk-content-exporter-it_IT.mo', 'review-output-claude.txt', 'wp-config.php', 'includes/review-output.md' );
 
 		$this->assertSame(
-			array( 'tests/a.php', '.githooks/pre-commit', 'composer.json', 'AGENTS.md', 'includes/wp-tests-config.local.php', 'vendor/autoload.php', 'package.json', 'package-lock.json', '.wp-env.e2etest.json', 'playwright.config.js', 'playwright-report/index.html', 'test-results/a/trace.zip', 'languages/kk-content-exporter-it_IT.mo' ),
+			array( 'tests/a.php', '.githooks/pre-commit', 'composer.json', 'AGENTS.md', 'includes/wp-tests-config.local.php', 'vendor/autoload.php', 'package.json', 'package-lock.json', '.wp-env.e2etest.json', 'playwright.config.js', 'playwright-report/index.html', 'test-results/a/trace.zip', 'languages/kk-content-exporter-it_IT.mo', 'review-output-claude.txt', 'wp-config.php' ),
 			kkce_release_forbidden_files( $files ),
 			'Translations come from translate.wordpress.org: a languages folder is never shipped.'
 		);

@@ -10,9 +10,14 @@ follows [Semantic Versioning](https://semver.org/). The version of the first ent
 ### Changed
 - Development: test environments use WordPress 7.2; CI also checks WordPress 6.4.
 ### Fixed
+- Fixed values emptied by sanitizing are refused before saving, preserving the previous mapping.
 - URL fields preserve international addresses and reject malformed URL characters.
 - The feed editor explains why an incomplete feed was disabled.
 - Texts with HTML entities no longer stop the mapping editor or change on save.
+- The settings page confirms a successful save.
+- Hidden custom fields without a value are listed among the fields of a post type.
+- A feed restored from the trash by code or WP-CLI also starts disabled.
+- Typing in the post type filter no longer submits the form or warns about unsaved changes.
 ### Security
 - Validate mapping options against active sources even when unused post type exceptions remain.
 - Reject invalid mapping options, editor values and source post types without repairing them.
@@ -22,12 +27,16 @@ follows [Semantic Versioning](https://semver.org/). The version of the first ent
 - Escape translated texts in settings errors, field titles, box titles, list columns and menus.
 - Plural and split names of sensitive fields (such as `api_keys` or `e-mail`) also ask for a confirmation.
 - HTML outputs escape titles, terms and custom fields: only content and excerpt stay HTML.
+- HTML templates also escape every term of a list of terms.
+- HTML templates remove protocols that WordPress does not allow, such as `javascript:`, from link and image addresses.
 - Texts to match and fixed values that are not HTML keep `&` and `<` when sanitized; they still lose every tag.
 - Text outputs never keep a tag rebuilt by removing tags, and long values are no longer emptied.
 - Refuse infinite fixed numbers; dates from timestamps outside the years 1 to 9999 are not converted.
 - A feed form that does not arrive as a set of fields is refused and the feed keeps its settings.
 - Mapping texts are sanitized for every user, also administrators who can post unfiltered HTML.
 - Development: update vulnerable test dependencies.
+- A requested language that cannot be resolved returns an error instead of an unfiltered feed.
+- Uninstall cleanup also removes stored editor error transients and their expiration records.
 
 ## [1.0.2] - 2026-12-03
 ### Security

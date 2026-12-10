@@ -175,20 +175,25 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The fields of the form arrive as a text instead of a set of fields (a tampered request): the save is
+	 * The fields of the form are missing or arrive as text instead of a set of fields: the save is
 	 * refused as a whole and reported, and the feed keeps its slug, settings, status and mapping.
+	 *
+	 * @dataProvider invalid_form_provider
+	 * @param bool $include_fields Whether to send a malformed container instead of omitting it.
 	 */
-	public function test_a_form_that_is_not_a_set_of_fields_is_refused() {
+	public function test_a_form_that_is_not_a_set_of_fields_is_refused( bool $include_fields ) {
 		$feed = $this->feed();
 		$this->submit( $feed, $this->fields() );
 		$mapping = get_post_meta( $feed, Feed_Meta::META_MAPPING, true );
 
 		$_POST = wp_slash(
 			array(
-				'kkce_feed'       => 'x',
 				'kkce_feed_nonce' => wp_create_nonce( 'kkce_save_feed_' . $feed ),
 			)
 		);
+		if ( $include_fields ) {
+			$_POST['kkce_feed'] = 'x';
+		}
 		wp_update_post( wp_slash( array( 'ID' => $feed, 'post_title' => 'News feed' ) ) );
 
 		$this->assertSame( 'news', get_post_field( 'post_name', $feed ) );
@@ -198,6 +203,18 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 		$this->assertSame( 20, Feed_Meta::sanitize_per_page( get_post_meta( $feed, '_kkce_per_page', true ) ) );
 		$this->assertSame( $mapping, get_post_meta( $feed, Feed_Meta::META_MAPPING, true ) );
 		$this->assertSame( array( 'form' => 'not_allowed' ), $this->notices( $feed ) );
+	}
+
+	/**
+	 * Invalid form containers.
+	 *
+	 * @return array<string, array{bool}>
+	 */
+	public function invalid_form_provider(): array {
+		return array(
+			'malformed container' => array( true ),
+			'missing container'   => array( false ),
+		);
 	}
 
 	/**
@@ -1268,6 +1285,7 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 	 */
 	public function refused_mapping_provider(): array {
 		$row = static fn( array $override ): string => (string) wp_json_encode( array( 'version' => 1, 'rows' => array( array_merge( array( 'key' => 'k', 'kind' => 'field', 'sources' => array( '*' => array( 'core.title' ) ) ), $override ) ) ) );
+		$fixed = static fn( array $values ): string => (string) wp_json_encode( array( 'version' => 1, 'rows' => array( array( 'key' => 'k', 'kind' => 'fixed', 'type' => 'string', 'values' => $values ) ) ) );
 
 		return array(
 			'unreadable'       => array( '{"version": 1, "rows": [', '', 'json' ),
@@ -1275,6 +1293,9 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 			'format'           => array( $row( array( 'kind' => 'other' ) ), 'kind', 'unknown' ),
 			'unknown source'   => array( $row( array( 'sources' => array( '*' => array( 'core.nothing' ) ) ) ), 'sources', 'unknown' ),
 			'sensitive source' => array( $row( array( 'sources' => array( '*' => array( 'core.author.url' ) ) ) ), 'sources', 'sensitive' ),
+			'fixed value emptied by stripping tags' => array( $fixed( array( '*' => '<b></b>' ) ), 'values', 'empty' ),
+			'fixed value emptied by stripping script' => array( $fixed( array( '*' => '<script>x</script>' ) ), 'values', 'empty' ),
+			'fixed exception emptied by stripping tags' => array( $fixed( array( '*' => 'A', 'page' => '<b></b>' ) ), 'values', 'empty' ),
 		);
 	}
 

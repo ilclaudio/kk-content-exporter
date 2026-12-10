@@ -618,6 +618,43 @@ class KKCE_Rule_Evaluator_Unit_Test extends KKCE_Unit_Test_Case {
 	}
 
 	/**
+	 * An HTML template escapes every text item of a list placeholder read from a source not declared HTML
+	 * (the names of the terms of a taxonomy); numbers stay as they are. A text template is not escaped: its
+	 * tags are removed from the whole result.
+	 */
+	public function test_an_html_template_escapes_the_items_of_a_list_placeholder() {
+		$reader   = $this->reader(
+			array(
+				'taxonomy.post_tag' => array( '<img src=x onerror=alert(1)>', 'R&D' ),
+				'meta.numbers'      => array( 1, 2.5 ),
+			)
+		);
+		$declared = $this->declared(
+			array(
+				'taxonomy.post_tag' => 'list',
+				'meta.numbers'      => 'list',
+			)
+		);
+		$mapping  = array(
+			'version' => 1,
+			'rows'    => array(
+				$this->template( '<p>{taxonomy.post_tag}</p>', array( 'key' => 'tags', 'type' => 'html' ) ),
+				$this->template( '<p>{meta.numbers}</p>', array( 'key' => 'numbers', 'type' => 'html' ) ),
+				$this->template( 'Tags: {taxonomy.post_tag}', array( 'key' => 'text' ) ),
+			),
+		);
+
+		$this->assertSame(
+			array(
+				'tags'    => '<p>&lt;img src=x onerror=alert(1)&gt;, R&amp;D</p>',
+				'numbers' => '<p>1, 2.5</p>',
+				'text'    => 'Tags: , R&D',
+			),
+			Rule_Evaluator::evaluate_mapping( $mapping, 'post', $reader, $declared )
+		);
+	}
+
+	/**
 	 * A `field`, `lookup` or `condition` row of type HTML escapes the value of a text source (also the input
 	 * given as it is); sources declared HTML and fixed values stay as they are, and other output types are
 	 * not escaped. A source of unknown type counts as text.

@@ -100,6 +100,12 @@ final class Feed_Post_Type {
 
 		$data['post_name'] = $kept;
 
+		// A feed that leaves the trash starts disabled, also when code restores it without wp_untrash_post()
+		// (which fires `untrashed_post`, see disable_restored_feed()).
+		if ( 'trash' === $previous && 'trash' !== $status ) {
+			update_post_meta( $post_id, Feed_Meta::META_ACTIVE, false );
+		}
+
 		return $data;
 	}
 

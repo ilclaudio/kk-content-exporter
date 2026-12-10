@@ -32,7 +32,9 @@ defined( 'ABSPATH' ) || exit;
  * The route is registered only while the endpoints are switched on in the settings, and listed in the REST index
  * unless the settings hide it (it answers in both cases). A feed answers when
  * it is published, enabled and has mapping rows; otherwise the answer is the same 404, so a response
- * never tells whether a feed exists. The items are the published ones without a password of the post
+ * never tells whether a feed that cannot be served exists. A feed that can be served and needs
+ * authentication answers 401 or 403 instead, as the specification asks: its slug can be discovered,
+ * not its content. The items are the published ones without a password of the post
  * types of the feed that can still be exported, computed as an anonymous visitor (`Item_Exporter`), also
  * for an authenticated request.
  *
@@ -437,11 +439,26 @@ final class Feed_Routes {
 
 		list( $post_types ) = Exportable_Post_Types::split( Feed_Meta::post_types( $feed->ID ), Exportable_Post_Types::selectable() );
 
-		$items      = array();
-		$total      = 0;
-		$date_query = Date_Filters::date_query( $dates );
-		$language   = $request->get_param( self::LANG );
-		$language   = is_string( $language ) && array() !== $post_types ? Language_Provider::language_filter( $language, $post_types ) : null;
+		$items              = array();
+		$total              = 0;
+		$date_query         = Date_Filters::date_query( $dates );
+		$language           = null;
+		$requested_language = $request->get_param( self::LANG );
+		if ( is_string( $requested_language ) ) {
+			$language = Language_Provider::language_filter( $requested_language, $post_types );
+			if ( null === $language ) {
+				$message = __( 'The requested language is no longer available. Refresh the language list and try again.', 'kk-content-exporter' );
+
+				return new WP_Error(
+					'rest_invalid_param',
+					$message,
+					array(
+						'status' => 400,
+						'params' => array( self::LANG => $message ),
+					)
+				);
+			}
+		}
 		if ( array() !== $post_types && ! Feed_Response::offset_fits( $page, $per_page ) ) {
 			// A page whose offset is not a whole number is after the last one: no items, the real total.
 			$total = (int) self::query( $post_types, 1, 1, $date_query, true, $language )->found_posts;

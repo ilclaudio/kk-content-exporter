@@ -157,4 +157,39 @@ class KKCE_Taxonomy_Provider_Integration_Test extends WP_UnitTestCase {
 			(array) $response->get_data()['items'][0]
 		);
 	}
+
+	/**
+	 * In an HTML template the names of the terms are text: a tag typed with entities, which WordPress stores as
+	 * they are and the provider decodes, is escaped in the feed, never written as markup.
+	 */
+	public function test_an_html_template_escapes_the_names_of_the_terms() {
+		wp_set_current_user( 0 );
+		delete_option( Settings::OPTION );
+		global $wp_rest_server;
+		$wp_rest_server = new WP_REST_Server();
+		do_action( 'rest_api_init', $wp_rest_server );
+
+		$hostile = self::factory()->tag->create( array( 'name' => '&lt;img src=x onerror=alert(1)&gt;' ) );
+		$plain   = self::factory()->tag->create( array( 'name' => 'R&D' ) );
+		$post    = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+		wp_set_object_terms( $post, array( $hostile, $plain ), 'post_tag' );
+		$feed = self::factory()->post->create( array( 'post_type' => Feed_Post_Type::POST_TYPE, 'post_status' => 'publish', 'post_name' => 'tags' ) );
+		add_post_meta( $feed, Feed_Meta::META_POST_TYPE, 'post' );
+		update_post_meta( $feed, Feed_Meta::META_ACTIVE, '1' );
+		update_post_meta( $feed, Feed_Meta::META_ACCESS, Feed_Meta::ACCESS_PUBLIC );
+		$rows    = array(
+			array( 'key' => 'tags', 'kind' => 'template', 'type' => 'html', 'templates' => array( '*' => '<p>{taxonomy.post_tag}</p>' ) ),
+		);
+		$mapping = (string) wp_json_encode( array( 'version' => 1, 'rows' => $rows ) );
+		$this->assertSame( array(), KKCE\Output\Catalog_Validator::validate_text( $mapping, Catalog_Factory::for_post_types( array( 'post' ) ), 'wp_json_encode' )['errors'] );
+		Feed_Meta::save_mapping( $feed, $mapping );
+
+		$response = rest_do_request( new WP_REST_Request( 'GET', '/kkce/v1/tags' ) );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame(
+			array( 'tags' => '<p>&lt;img src=x onerror=alert(1)&gt;, R&amp;D</p>' ),
+			(array) $response->get_data()['items'][0]
+		);
+	}
 }

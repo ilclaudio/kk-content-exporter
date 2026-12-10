@@ -360,6 +360,7 @@ class KKCE_Admin_Routes_Integration_Test extends WP_UnitTestCase {
 		self::factory()->post->create( array( 'post_status' => 'publish', 'post_name' => 'a' ) );
 		$text    = '<script>alert(1)</script><b>x</b>';
 		$fixed   = $this->mapping( array( array( 'key' => 'v', 'kind' => 'fixed', 'type' => 'html', 'values' => array( '*' => $text ) ) ) );
+		$emptied = $this->mapping( array( array( 'key' => 'v', 'kind' => 'fixed', 'type' => 'string', 'values' => array( '*' => '<b></b>' ) ) ) );
 		$lookup  = $this->mapping(
 			array(
 				array(
@@ -377,12 +378,15 @@ class KKCE_Admin_Routes_Integration_Test extends WP_UnitTestCase {
 		$preview = fn( string $mapping ) => $this->preview( array( 'mapping' => $mapping, 'post_types' => array( 'post' ) ) );
 		$value   = static fn( WP_REST_Response $response ) => ( (array) $response->get_data()['items'][0]['data'] )['v'] ?? null;
 
-		$check = function () use ( $preview, $value, $fixed, $lookup, $text ): void {
+		$check = function () use ( $preview, $value, $fixed, $lookup, $text, $emptied ): void {
 			$this->assertSame( wp_kses_post( $text ), $value( $preview( $fixed ) ), 'Sanitized as the save.' );
 			$response = $preview( $lookup );
 			$this->assertSame( 400, $response->get_status() );
 			$this->assertSame( 'kkce_invalid_mapping', $response->as_error()->get_error_code() );
 			$this->assertSame( 'duplicate', $response->as_error()->get_error_data()['errors'][0]['code'] );
+			$response = $preview( $emptied );
+			$this->assertSame( 400, $response->get_status() );
+			$this->assertSame( array( array( 'row' => 0, 'field' => 'values', 'code' => 'empty' ) ), $response->as_error()->get_error_data()['errors'] );
 		};
 
 		$this->assertTrue( current_user_can( 'unfiltered_html' ) );

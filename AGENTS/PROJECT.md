@@ -77,7 +77,7 @@ downloads, timeouts, import logs and scheduling.
   is added in 1.1.0, together with the log. The page also reports what could keep the feeds from working
   (REST API blocked for anonymous requests, Application Passwords unavailable); it changes nothing by itself.
 - Uninstall: nothing is removed unless the setting is on; then feeds with their meta, the settings and the
-  capability `kkce_read_export` (roles and users) are deleted.
+  capability `kkce_read_export` (roles and users) are deleted, along with database-backed editor error transients.
 - Admin interface: native WordPress markup and vanilla JavaScript, no build step. A "Guide" page, after
   "Settings", explains the rows of a mapping, one tab per rule, with examples.
 - Multisite: network activation is not supported in V1 (single-site operation).

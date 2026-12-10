@@ -174,7 +174,7 @@ final class Meta_Provider {
 				WHERE p.post_type = %s AND p.post_status = 'publish'
 				AND pm.meta_key NOT LIKE %s AND pm.meta_key NOT LIKE %s AND pm.meta_key NOT LIKE %s AND pm.meta_key NOT LIKE %s
 				AND pm.meta_key <> %s
-				AND NOT ( pm.meta_key LIKE %s AND pm.meta_value LIKE %s )
+				AND NOT ( pm.meta_key LIKE %s AND COALESCE( pm.meta_value, '' ) LIKE %s )
 				GROUP BY pm.meta_key ORDER BY pm.meta_key ASC LIMIT %d",
 				$post_type,
 				$wpdb->esc_like( Meta_Keys::INTERNAL_PREFIXES[0] ) . '%',

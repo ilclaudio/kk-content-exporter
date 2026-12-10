@@ -85,20 +85,40 @@ final class Rule_Evaluator {
 
 	/**
 	 * Escaping of a row of type HTML: a text of a source not declared HTML (an unknown type counts as text)
-	 * is escaped for HTML text and quoted attributes, as `esc_html()` does; other values are not changed (a
-	 * list or a number gets its text form later, and has nothing to escape).
+	 * is escaped for HTML text and quoted attributes, as `esc_html()` does, and so is every text item of a
+	 * list (the names of the terms of a taxonomy), which a template joins into one text later; numbers and
+	 * booleans are not changed (they have nothing to escape).
 	 *
 	 * @param (callable(string): ?string)|null $declared Declared type of a source.
 	 * @return callable(mixed, string): mixed Value and its source to the value to write.
 	 */
 	private static function escaper( ?callable $declared ): callable {
 		return static function ( $value, string $source ) use ( $declared ) {
-			if ( ! is_string( $value ) || ( null !== $declared && 'html' === $declared( $source ) ) ) {
+			if ( null !== $declared && 'html' === $declared( $source ) ) {
 				return $value;
 			}
 
-			return htmlspecialchars( $value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8', false );
+			return self::escape_texts( $value );
 		};
+	}
+
+	/**
+	 * Texts of a value escaped for HTML: a text, or the text items of a list (at any depth); other values
+	 * as they are.
+	 *
+	 * @param mixed $value Value of a source.
+	 * @return mixed
+	 */
+	private static function escape_texts( $value ) {
+		if ( is_array( $value ) ) {
+			return array_map( array( self::class, 'escape_texts' ), $value );
+		}
+
+		if ( ! is_string( $value ) ) {
+			return $value;
+		}
+
+		return htmlspecialchars( $value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8', false );
 	}
 
 	/**

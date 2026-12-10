@@ -206,6 +206,63 @@ class KKCE_Uninstaller_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Only editor error transients are removed, and only with explicit data removal enabled.
+	 *
+	 * @dataProvider transient_removal_provider
+	 * @param bool $remove_data Whether the administrator enabled data removal.
+	 */
+	public function test_editor_error_transients_are_removed_only_when_requested( bool $remove_data ) {
+		update_option( Settings::OPTION, array( 'remove_data' => $remove_data ) );
+		$owned = array(
+			'kkce_feed_errors_11_22'     => time() + 60,
+			'kkce_mapping_refused_33_44' => time() - 60,
+		);
+		foreach ( $owned as $key => $expires ) {
+			set_transient( $key, array( 'code' => 'format' ), 60 );
+			update_option( '_transient_timeout_' . $key, $expires );
+		}
+		$orphan = '_transient_timeout_kkce_feed_errors_55_66';
+		add_option( $orphan, time() - 60, '', false );
+		$unrelated = array(
+			'other_plugin_errors_11_22',
+			'kkceXfeedXerrors_11_22',
+			'kkce_feed_errors_11_22_extra',
+			'kkce_mapping_refused_33_44_extra',
+		);
+		foreach ( $unrelated as $key ) {
+			set_transient( $key, 'keep me', 60 );
+		}
+
+		Uninstaller::run();
+
+		foreach ( $owned as $key => $expires ) {
+			$this->assertSame( $remove_data ? false : array( 'code' => 'format' ), get_option( '_transient_' . $key ) );
+			if ( $remove_data ) {
+				$this->assertFalse( get_option( '_transient_timeout_' . $key ) );
+			} else {
+				$this->assertSame( $expires, (int) get_option( '_transient_timeout_' . $key ) );
+			}
+		}
+		$this->assertSame( ! $remove_data, false !== get_option( $orphan ) );
+		foreach ( $unrelated as $key ) {
+			$this->assertSame( 'keep me', get_transient( $key ), $key );
+			$this->assertNotFalse( get_option( '_transient_timeout_' . $key ), $key );
+		}
+	}
+
+	/**
+	 * Both choices of the uninstall setting.
+	 *
+	 * @return array<string, array{bool}>
+	 */
+	public function transient_removal_provider(): array {
+		return array(
+			'keep data'   => array( false ),
+			'remove data' => array( true ),
+		);
+	}
+
+	/**
 	 * Running the removal twice is harmless.
 	 */
 	public function test_the_removal_can_run_twice() {

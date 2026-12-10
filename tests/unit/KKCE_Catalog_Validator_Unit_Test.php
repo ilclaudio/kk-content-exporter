@@ -61,6 +61,18 @@ class KKCE_Catalog_Validator_Unit_Test extends KKCE_Unit_Test_Case {
 	}
 
 	/**
+	 * Submitted fixed values must not be empty; numeric zero and boolean false remain values.
+	 */
+	public function test_submitted_fixed_values_must_not_be_empty() {
+		foreach ( array( array( '*' => '' ), array( '*' => 'A', 'post' => '' ) ) as $values ) {
+			$this->assertSame( array( '0:values:empty' ), $this->errors( array( $this->row( 'fixed', array( 'values' => $values ) ) ) ) );
+		}
+		foreach ( array( 'A', 0, false ) as $value ) {
+			$this->assertSame( array(), $this->errors( array( $this->row( 'fixed', array( 'values' => array( '*' => $value ) ) ) ) ) );
+		}
+	}
+
+	/**
 	 * Sources of the catalog give no error in every kind of row, also a source of one post type of the feed
 	 * used for every post type.
 	 */

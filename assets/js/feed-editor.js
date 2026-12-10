@@ -108,6 +108,12 @@
 
 		filter.closest( '.kkce-post-type-filter' ).hidden = false;
 		filter.addEventListener( 'input', update );
+		// Enter in the filter must not submit the form of the post.
+		filter.addEventListener( 'keydown', function ( event ) {
+			if ( 'Enter' === event.key ) {
+				event.preventDefault();
+			}
+		} );
 	}
 
 	/**
@@ -122,7 +128,11 @@
 	function bindUnsavedWarning( boxes, form ) {
 		let changed = false;
 
-		function markChanged() {
+		function markChanged( event ) {
+			// Typing in the filter of the post types saves nothing.
+			if ( event.target && 'kkce-post-type-filter' === event.target.id ) {
+				return;
+			}
 			changed = true;
 		}
 

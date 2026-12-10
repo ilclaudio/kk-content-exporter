@@ -2071,7 +2071,8 @@
 			const format = __( '%1$s ← %2$s', 'kk-content-exporter' );
 			// Split the format first, so a placeholder typed in a value (a template) is never read as the key.
 			const pieces = format.split( '%1$s' ).map( function ( piece ) {
-				return piece.replace( '%2$s', parts.what );
+				// split/join, not replace(): `$&` or `$$` typed in a value must stay as they are.
+				return piece.split( '%2$s' ).join( parts.what );
 			} );
 			node.textContent = '';
 			pieces.forEach( function ( piece, index ) {
