@@ -6,25 +6,19 @@ follows [Semantic Versioning](https://semver.org/). The version of the first ent
 `VERSION.txt`, the plugin header, `KKCE_VERSION` and the `Stable tag` of `readme.txt`
 (checked by `KKCE_Release_Version_Unit_Test`).
 
-## [1.0.3] - 2026-12-09
+## [1.0.3] - 2026-12-11
 ### Changed
 - Development: update test dependencies and WordPress 7.2 test environments; retain WordPress 6.4 CI coverage.
 ### Fixed
-- Improve text and international URL handling; refuse fixed values emptied by sanitizing.
-- Clarify feed status notices, confirm settings saves and correct post type filter behavior.
-- List hidden custom fields without values and disable feeds restored by code or WP-CLI.
-- Complete uninstall cleanup of stored editor errors.
-- Ignore Unicode spaces at the ends of lookup and condition inputs, as the editor does.
-- Name the slug taken from a restored feed only when it is a valid slug.
-- Store exactly the mapping that was checked: texts that sanitizing cannot settle are refused.
+- Preserve checked mappings, reject fixed values emptied by sanitizing and improve international URL handling.
+- Correct Unicode whitespace comparisons and hidden custom field discovery.
+- Improve feed notices, settings feedback and post type filtering.
+- Disable restored feeds consistently and complete uninstall cleanup.
 ### Security
-- Strengthen configuration validation and preserve settings on invalid submissions.
-- Apply mapping text sanitization in preview and save for every user.
-- Harden HTML output, template URL protocols and sensitive-field confirmations.
-- Escape every value placed inside an attribute of an HTML template, content and excerpt included.
-- Escape translated admin labels and notices.
-- Resolve feeds from their URL and reject unavailable requested languages.
-- Refuse non-canonical numbers and list forms in REST parameters and feed post type submissions.
+- Validate configuration and REST parameters strictly; preserve settings on invalid submissions.
+- Sanitize mapping text consistently in preview and save for every user.
+- Harden HTML output, template attributes, URL protocols and sensitive-field confirmations.
+- Escape translated admin text and enforce feed URL and language selection.
 
 ## [1.0.2] - 2026-12-03
 ### Security
