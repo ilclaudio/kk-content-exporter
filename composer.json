@@ -32,6 +32,10 @@
     ],
     "phpstan": "phpstan analyse --no-progress --memory-limit=1G",
     "test:unit": "phpunit --testsuite unit",
+    "test:routes": [
+      "Composer\\Config::disableProcessTimeout",
+      "node tests/routes/run-routes.mjs"
+    ],
     "test:integration": [
       "Composer\\Config::disableProcessTimeout",
       "npm run test:integration --"

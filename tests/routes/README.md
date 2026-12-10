@@ -10,11 +10,12 @@ Import it in Insomnia, or run every request from the command line with `run-rout
 
 1. Copy `routes.config.example.json` to `routes.config.json` in this folder. `routes.config.json` is
    ignored by Git: it holds the address of the site and the credentials. Never commit it.
-2. Fill it in:
+2. Fill in the fields inside its `variables` object:
    - `base_url`: address and port of the site, without a final slash (`http://kkce.local`,
      `http://localhost:8890`);
    - `feed_slug`: a published, enabled, public feed with at least three items (`feeditem` in the example);
    - `unpublished_feed_slug`: an enabled feed left as a draft (`feeditem-draft`);
+   - `missing_feed_slug`: a slug that no feed uses (`kkce-no-such-feed`);
    - `max_per_page`: the maximum items per page of the settings;
    - `since`, `until`: two dates for the date filters, ISO 8601 with a time zone;
    - `language`: a Polylang language code of the site (`en`), for the requests of *Language (Polylang)*
