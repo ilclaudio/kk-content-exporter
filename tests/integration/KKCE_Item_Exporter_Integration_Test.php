@@ -421,6 +421,36 @@ class KKCE_Item_Exporter_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Regression: an author without `unfiltered_html` writes a straight quote in the excerpt of a real post. Placed by
+	 * an HTML template inside a quoted attribute, the excerpt stays the value of that attribute and cannot add an
+	 * event handler to the tag of the administrator; in text it stays HTML.
+	 */
+	public function test_html_sources_cannot_leave_an_attribute_of_a_template() {
+		$author = self::factory()->user->create( array( 'role' => 'author' ) );
+		wp_set_current_user( $author );
+		$post = self::factory()->post->create(
+			array(
+				'post_status'  => 'publish',
+				'post_author'  => $author,
+				'post_excerpt' => 'x" onmouseover="alert(1)',
+			)
+		);
+		wp_set_current_user( 0 );
+		$mapping = $this->mapping(
+			array(
+				array( 'key' => 'teaser', 'kind' => 'template', 'type' => 'html', 'templates' => array( '*' => '<p title="{core.excerpt}">Read</p>' ) ),
+				array( 'key' => 'text', 'kind' => 'template', 'type' => 'html', 'templates' => array( '*' => '<p>{core.excerpt}</p>' ) ),
+			)
+		);
+
+		$item = Item_Exporter::export( get_post( $post ), $mapping );
+
+		$this->assertSame( 'x" onmouseover="alert(1)', get_post( $post )->post_excerpt, 'The author can store the quote.' );
+		$this->assertSame( '<p title="x&quot; onmouseover=&quot;alert(1)">Read</p>', $item['teaser'] );
+		$this->assertSame( '<p>x" onmouseover="alert(1)</p>', $item['text'] );
+	}
+
+	/**
 	 * A lookup table translates the post type of real items, uses a field as output and falls back to its
 	 * default; without a default and without a match the key is null.
 	 */

@@ -1577,6 +1577,42 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Regression: a text to match written as a tag encoded six times passed the check of the editor in one form and
+	 * was decoded further by the meta sanitizer, which made it equal to another line and stored no mapping at all,
+	 * while the editor reported a save. The text is now refused when it is checked: the saved mapping stays and the
+	 * editor says so. A text with `&` and `<` that settles is stored as it was typed.
+	 */
+	public function test_a_text_that_the_sanitizing_cannot_settle_is_refused() {
+		$this->without_unfiltered_html();
+		$feed = $this->feed();
+		$this->submit( $feed, $this->fields() );
+
+		$encoded = htmlspecialchars( '<b>a</b>', ENT_QUOTES );
+		for ( $level = 1; $level < 6; $level++ ) {
+			$encoded = str_replace( '&', '&amp;', $encoded );
+		}
+		$lookup = static fn( string $match ): array => array(
+			'key'    => 'look',
+			'kind'   => 'lookup',
+			'type'   => 'string',
+			'inputs' => array( '*' => 'core.slug' ),
+			'cases'  => array(
+				array( 'match' => 'a', 'output' => array( 'fixed' => 'x' ) ),
+				array( 'match' => $match, 'output' => array( 'fixed' => 'y' ) ),
+			),
+		);
+
+		$this->submit( $feed, $this->fields( array( 'mapping' => $this->mapping_json( array( $lookup( $encoded ) ) ) ) ) );
+
+		$this->assertSame( array( 'title' ), array_column( Feed_Meta::mapping( $feed )['rows'], 'key' ), 'The saved mapping stays.' );
+		$this->assertSame( 'not_saved', $this->notices( $feed )['mapping'] );
+
+		$this->submit( $feed, $this->fields( array( 'mapping' => $this->mapping_json( array( $lookup( 'R&D <3' ) ) ) ) ) );
+
+		$this->assertSame( 'R&D <3', Feed_Meta::mapping( $feed )['rows'][0]['cases'][1]['match'] );
+	}
+
+	/**
 	 * A later valid save removes the errors of a refused mapping.
 	 */
 	public function test_a_valid_save_removes_the_refused_errors() {

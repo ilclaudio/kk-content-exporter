@@ -618,6 +618,50 @@ class KKCE_Rule_Evaluator_Unit_Test extends KKCE_Unit_Test_Case {
 	}
 
 	/**
+	 * Regression: in an HTML template the value of a source declared HTML (content, excerpt) stays HTML only where
+	 * the template writes text. Inside a quoted attribute or a comment it is escaped, so a straight quote of an
+	 * author cannot close the attribute of the administrator and add an event handler; inside a tag but outside a
+	 * quoted value, where no escaping keeps it a value, it is left out. Placeholders after the tag closes are HTML.
+	 */
+	public function test_an_html_template_escapes_html_sources_outside_text() {
+		$reader   = $this->reader(
+			array(
+				'core.excerpt' => 'x" onmouseover="alert(1)\' data-y=\'',
+				'core.content' => '<p class="intro">Hello &amp; welcome</p>',
+			)
+		);
+		$declared = $this->declared(
+			array(
+				'core.excerpt' => 'html',
+				'core.content' => 'html',
+			)
+		);
+		$mapping  = array(
+			'version' => 1,
+			'rows'    => array(
+				$this->template( '<p title="{core.excerpt}">Read</p>', array( 'key' => 'double', 'type' => 'html' ) ),
+				$this->template( "<img alt='{core.excerpt}' src=\"a.jpg\">", array( 'key' => 'single', 'type' => 'html' ) ),
+				$this->template( '<div class="{core.content}">{core.content}</div>', array( 'key' => 'both', 'type' => 'html' ) ),
+				$this->template( '<p {core.excerpt}>Read</p>', array( 'key' => 'tag', 'type' => 'html' ) ),
+				$this->template( '<!-- {core.content} -->{core.excerpt|"none"}', array( 'key' => 'comment', 'type' => 'html' ) ),
+				$this->template( '<a href="/x" title="a > b">{core.content}</a>', array( 'key' => 'after', 'type' => 'html' ) ),
+			),
+		);
+
+		$this->assertSame(
+			array(
+				'double'  => '<p title="x&quot; onmouseover=&quot;alert(1)&apos; data-y=&apos;">Read</p>',
+				'single'  => "<img alt='x&quot; onmouseover=&quot;alert(1)&apos; data-y=&apos;' src=\"a.jpg\">",
+				'both'    => '<div class="&lt;p class=&quot;intro&quot;&gt;Hello &amp; welcome&lt;/p&gt;"><p class="intro">Hello &amp; welcome</p></div>',
+				'tag'     => '<p >Read</p>',
+				'comment' => '<!-- &lt;p class=&quot;intro&quot;&gt;Hello &amp; welcome&lt;/p&gt; -->x" onmouseover="alert(1)\' data-y=\'',
+				'after'   => '<a href="/x" title="a > b"><p class="intro">Hello &amp; welcome</p></a>',
+			),
+			Rule_Evaluator::evaluate_mapping( $mapping, 'post', $reader, $declared )
+		);
+	}
+
+	/**
 	 * An HTML template escapes every text item of a list placeholder read from a source not declared HTML
 	 * (the names of the terms of a taxonomy); numbers stay as they are. A text template is not escaped: its
 	 * tags are removed from the whole result.

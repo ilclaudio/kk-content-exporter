@@ -16,10 +16,12 @@ follows [Semantic Versioning](https://semver.org/). The version of the first ent
 - Complete uninstall cleanup of stored editor errors.
 - Ignore Unicode spaces at the ends of lookup and condition inputs, as the editor does.
 - Name the slug taken from a restored feed only when it is a valid slug.
+- Store exactly the mapping that was checked: texts that sanitizing cannot settle are refused.
 ### Security
 - Strengthen configuration validation and preserve settings on invalid submissions.
 - Apply mapping text sanitization in preview and save for every user.
 - Harden HTML output, template URL protocols and sensitive-field confirmations.
+- Escape every value placed inside an attribute of an HTML template, content and excerpt included.
 - Escape translated admin labels and notices.
 - Resolve feeds from their URL and reject unavailable requested languages.
 - Refuse non-canonical numbers and list forms in REST parameters and feed post type submissions.

@@ -239,6 +239,56 @@ class KKCE_Feed_Meta_Unit_Test extends KKCE_Unit_Test_Case {
 	}
 
 	/**
+	 * Regression: the sanitizing of a plain free text is stable, so the meta sanitizer, which runs it a second time
+	 * when the mapping is stored, keeps the text that was checked and previewed. A text that does not settle within
+	 * the rounds of the sanitizer (a tag written as entities many times) becomes empty, which the validation refuses
+	 * where a text is required; texts that settle keep their value.
+	 *
+	 * @dataProvider unstable_text_provider
+	 *
+	 * @param string $text     Text of a fixed value.
+	 * @param string $expected Text after the sanitizing.
+	 */
+	public function test_the_sanitizing_of_a_plain_text_is_stable( string $text, string $expected ) {
+		$this->use_json_encode();
+		$mapping = array(
+			'version' => 1,
+			'rows'    => array( array( 'key' => 'k', 'kind' => 'fixed', 'type' => 'string', 'values' => array( '*' => $text ) ) ),
+		);
+
+		$once  = Feed_Meta::sanitize_free_texts( $mapping );
+		$twice = Feed_Meta::sanitize_free_texts( $once );
+
+		$this->assertSame( $expected, $once['rows'][0]['values']['*'] );
+		$this->assertSame( $once, $twice, 'A second sanitizing changes nothing.' );
+	}
+
+	/**
+	 * Data for test_the_sanitizing_of_a_plain_text_is_stable().
+	 *
+	 * @return array<string, array{0: string, 1: string}>
+	 */
+	public function unstable_text_provider(): array {
+		$encoded = static function ( string $text, int $levels ): string {
+			$text = htmlspecialchars( $text, ENT_QUOTES );
+			for ( $level = 1; $level < $levels; $level++ ) {
+				$text = str_replace( '&', '&amp;', $text );
+			}
+			return $text;
+		};
+
+		return array(
+			'tag encoded 3 times'  => array( $encoded( '<b>x</b>', 3 ), 'x' ),
+			'tag encoded 5 times'  => array( $encoded( '<b>x</b>', 5 ), 'x' ),
+			'tag encoded 6 times'  => array( $encoded( '<b>x</b>', 6 ), '' ),
+			'tag encoded 10 times' => array( $encoded( '<b>x</b>', 10 ), '' ),
+			'nested tags only'     => array( $encoded( '<b><i></i></b>', 6 ), '' ),
+			'ampersand kept'       => array( 'R&D & co', 'R&D & co' ),
+			'quotes kept'          => array( 'say "hi"', 'say "hi"' ),
+		);
+	}
+
+	/**
 	 * Anything that is not a valid mapping is saved as an empty string (no mapping), never half-saved.
 	 *
 	 * @dataProvider invalid_mapping_provider

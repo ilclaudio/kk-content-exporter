@@ -244,7 +244,10 @@ final class Feed_Meta {
 	 * compared, or converted to its type on output.
 	 *
 	 * The step is repeated until the text no longer changes, so a tag typed as entities (`&lt;script&gt;`)
-	 * does not come back as a tag; a text that never settles keeps the entities of kses.
+	 * does not come back as a tag. The result is stable: sanitizing it again gives it back unchanged, so the meta
+	 * sanitizer, which runs this a second time when the mapping is stored, keeps the text that was checked and
+	 * previewed. A text that does not settle within the rounds (a tag written as entities many times) cannot be
+	 * made stable: it becomes empty, which the validation refuses where a text is required.
 	 *
 	 * @param string $text Text.
 	 * @return string
@@ -262,7 +265,10 @@ final class Feed_Meta {
 			$text = $plain;
 		}
 
-		return wp_kses( $text, 'strip' );
+		// The tags left by the last round go; the result is kept only when another round would not change it.
+		$text = wp_kses( $text, 'strip' );
+
+		return wp_specialchars_decode( wp_kses( $text, 'strip' ), ENT_QUOTES ) === $text ? $text : '';
 	}
 
 	/**

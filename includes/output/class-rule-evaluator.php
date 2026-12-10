@@ -53,6 +53,16 @@ defined( 'ABSPATH' ) || exit;
 final class Rule_Evaluator {
 
 	/**
+	 * Where the template of a row of type HTML is, at a point of its text: in text, inside a tag (outside a quoted
+	 * value), inside a value between double or single quotes, inside a comment.
+	 */
+	private const HTML_TEXT    = 'text';
+	private const HTML_TAG     = 'tag';
+	private const HTML_DOUBLE  = 'double';
+	private const HTML_SINGLE  = 'single';
+	private const HTML_COMMENT = 'comment';
+
+	/**
 	 * Value of one row for an item.
 	 *
 	 * @param array<mixed>                     $row       Row of the mapping.
@@ -76,7 +86,7 @@ final class Rule_Evaluator {
 		return match ( $row['kind'] ?? null ) {
 			'field'    => self::field( $row, $post_type, $write ),
 			'fixed'    => self::fixed( $row, $post_type ),
-			'template' => self::template( $row, $post_type, $write, $declared, $origin ),
+			'template' => self::template( $row, $post_type, $write, $declared, $origin, null !== $escape ),
 			'lookup'    => self::lookup( $row, $post_type, $read, $declared, $origin, $write, $escape ),
 			'condition' => self::condition( $row, $post_type, $read, $declared, $origin, $write, $escape ),
 			default    => self::absent(),
@@ -288,11 +298,14 @@ final class Rule_Evaluator {
 	 * @param callable                         $read      Reads a source of the item.
 	 * @param (callable(string): ?string)|null $declared  Declared type of a source.
 	 * @param string                           $origin    Origin of the site.
+	 * @param bool                             $html      Whether the row is of type HTML: the value of a placeholder is
+	 *                                                    then written for the place of the template where it goes
+	 *                                                    (`in_context()`).
 	 * @return array{present: bool, value: mixed}
 	 *
 	 * @phpstan-param callable(string, array<mixed>): mixed $read
 	 */
-	private static function template( array $row, string $post_type, callable $read, ?callable $declared, string $origin ): array {
+	private static function template( array $row, string $post_type, callable $read, ?callable $declared, string $origin, bool $html = false ): array {
 		$parsed = Template::parse( self::for_post_type( $row['templates'] ?? null, $post_type ) );
 		if ( '' !== $parsed['error'] ) {
 			return self::absent();
@@ -322,14 +335,85 @@ final class Rule_Evaluator {
 			$found           = true;
 		}
 
-		$text = '';
+		// The place of every placeholder is read from the text of the template actually written (the parts of a left
+		// out section do not count): the values are data and never change it.
+		$text  = '';
+		$state = self::HTML_TEXT;
 		foreach ( $parsed['parts'] as $index => $part ) {
-			if ( 0 === $part['section'] || ! isset( $missing[ $part['section'] ] ) ) {
-				$text .= $texts[ $index ];
+			if ( 0 !== $part['section'] && isset( $missing[ $part['section'] ] ) ) {
+				continue;
 			}
+
+			if ( array() === $part['alternatives'] ) {
+				$text .= $texts[ $index ];
+				$state = $html ? self::html_state( $texts[ $index ], $state ) : $state;
+				continue;
+			}
+
+			$text .= $html ? self::in_context( $texts[ $index ], $state ) : $texts[ $index ];
 		}
 
 		return $placeholders > 0 && ! $found ? self::absent() : self::present( $text );
+	}
+
+	/**
+	 * The value of a placeholder of an HTML template for the place where it goes. In text it is written as it is
+	 * (a source declared HTML stays HTML; the others are already escaped). Inside a quoted value or a comment it is
+	 * escaped, so it cannot close them: a quote of an author never adds an attribute to the tag of the
+	 * administrator. Inside a tag but outside a quoted value no escaping keeps it a value, so it is left out.
+	 *
+	 * @param string $value Value of the placeholder.
+	 * @param string $state Place in the template (`HTML_*`).
+	 * @return string
+	 */
+	private static function in_context( string $value, string $state ): string {
+		return match ( $state ) {
+			self::HTML_TEXT => $value,
+			self::HTML_TAG  => '',
+			default         => (string) self::escape_texts( $value ),
+		};
+	}
+
+	/**
+	 * Place in an HTML template after a text written by the administrator, from the place before it.
+	 *
+	 * A simplified reading of the HTML tokenizer, on the safe side: a `<` followed by a letter, `/`, `!` or `?`, or at
+	 * the end of the text (a placeholder could make it a tag), opens a tag; quotes inside a tag open a quoted value;
+	 * `<!--` opens a comment and `-->` closes it.
+	 *
+	 * @param string $text  Text of the template.
+	 * @param string $state Place before the text (`HTML_*`).
+	 * @return string Place after the text.
+	 */
+	private static function html_state( string $text, string $state ): string {
+		$length = strlen( $text );
+		for ( $i = 0; $i < $length; $i++ ) {
+			$char = $text[ $i ];
+			if ( self::HTML_TEXT === $state ) {
+				if ( '<!--' === substr( $text, $i, 4 ) ) {
+					$state = self::HTML_COMMENT;
+					$i    += 3;
+				} elseif ( '<' === $char && ( $i + 1 === $length || 1 === preg_match( '/[A-Za-z\/!?]/', $text[ $i + 1 ] ) ) ) {
+					$state = self::HTML_TAG;
+				}
+			} elseif ( self::HTML_TAG === $state ) {
+				$state = match ( $char ) {
+					'"'     => self::HTML_DOUBLE,
+					"'"     => self::HTML_SINGLE,
+					'>'     => self::HTML_TEXT,
+					default => self::HTML_TAG,
+				};
+			} elseif ( self::HTML_DOUBLE === $state || self::HTML_SINGLE === $state ) {
+				if ( ( self::HTML_DOUBLE === $state ? '"' : "'" ) === $char ) {
+					$state = self::HTML_TAG;
+				}
+			} elseif ( '-->' === substr( $text, $i, 3 ) ) {
+				$state = self::HTML_TEXT;
+				$i    += 2;
+			}
+		}
+
+		return $state;
 	}
 
 	/**
