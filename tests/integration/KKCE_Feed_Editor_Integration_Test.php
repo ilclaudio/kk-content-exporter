@@ -1323,9 +1323,9 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 			'format'           => array( $row( array( 'kind' => 'other' ) ), 'kind', 'unknown' ),
 			'unknown source'   => array( $row( array( 'sources' => array( '*' => array( 'core.nothing' ) ) ) ), 'sources', 'unknown' ),
 			'sensitive source' => array( $row( array( 'sources' => array( '*' => array( 'core.author.url' ) ) ) ), 'sources', 'sensitive' ),
-			'fixed value emptied by stripping tags' => array( $fixed( array( '*' => '<b></b>' ) ), 'values', 'empty' ),
-			'fixed value emptied by stripping script' => array( $fixed( array( '*' => '<script>x</script>' ) ), 'values', 'empty' ),
-			'fixed exception emptied by stripping tags' => array( $fixed( array( '*' => 'A', 'page' => '<b></b>' ) ), 'values', 'empty' ),
+			'fixed value of control characters' => array( $fixed( array( '*' => "\0" ) ), 'values', 'empty' ),
+			'fixed value of an escape sequence'  => array( $fixed( array( '*' => "\x07\x1B" ) ), 'values', 'empty' ),
+			'fixed exception of control characters' => array( $fixed( array( '*' => 'A', 'page' => "\0" ) ), 'values', 'empty' ),
 		);
 	}
 
@@ -1441,9 +1441,9 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Also an administrator who can post unfiltered HTML (on a single site) gets the free texts of a mapping
+	 * Also an administrator who can post unfiltered HTML (on a single site) gets the HTML texts of a mapping
 	 * sanitized (operator decision of 2026-12-08): a feed is read by other systems, so its texts never depend on
-	 * the capability of who saved them.
+	 * the capability of who saved them. The plain texts are kept as typed (operator decision of 2026-12-11).
 	 */
 	public function test_free_texts_are_sanitized_also_with_unfiltered_html() {
 		$this->assertTrue( current_user_can( 'unfiltered_html' ) );
@@ -1453,9 +1453,9 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 
 		$rows = Feed_Meta::mapping( $feed )['rows'];
 		$this->assertSame( '<b>{core.title}</b>', $rows[0]['templates']['*'] );
-		$this->assertSame( 'R&D ', $rows[1]['values']['*'] );
-		$this->assertSame( 'a', $rows[2]['cases'][0]['match'] );
-		$this->assertSame( 'b', $rows[2]['cases'][0]['output']['fixed'] );
+		$this->assertSame( 'R&D <img src=x onerror=alert(1)>', $rows[1]['values']['*'] );
+		$this->assertSame( '<notallowed>a</notallowed>', $rows[2]['cases'][0]['match'] );
+		$this->assertSame( '<em>b</em><script src="https://example.org/unsafe.js"></script>', $rows[2]['cases'][0]['output']['fixed'] );
 
 		// Written without the editor, the meta is sanitized by its own callback.
 		update_post_meta( $feed, Feed_Meta::META_MAPPING, wp_slash( $this->free_texts_json() ) );
@@ -1463,9 +1463,9 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Without `unfiltered_html` the free texts are sanitized, from the editor and from any other writer of the
-	 * meta: scripts and event attributes go; the tags allowed in posts stay in templates, and the texts of rows
-	 * that are not HTML lose every tag.
+	 * Without `unfiltered_html` the HTML texts are sanitized, from the editor and from any other writer of the
+	 * meta: scripts and event attributes go, the tags allowed in posts stay. The texts of rows that are not HTML
+	 * are plain text, kept as typed: they are never written as HTML.
 	 */
 	public function test_free_texts_are_sanitized_without_unfiltered_html() {
 		$this->without_unfiltered_html();
@@ -1476,9 +1476,9 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 		$rows = Feed_Meta::mapping( $feed )['rows'];
 		$this->assertCount( 3, $rows );
 		$this->assertSame( '<b>{core.title}</b>', $rows[0]['templates']['*'] );
-		$this->assertSame( 'R&D ', $rows[1]['values']['*'], 'A fixed text of a text row is plain text.' );
-		$this->assertSame( 'a', $rows[2]['cases'][0]['match'] );
-		$this->assertSame( 'b', $rows[2]['cases'][0]['output']['fixed'] );
+		$this->assertSame( 'R&D <img src=x onerror=alert(1)>', $rows[1]['values']['*'], 'A fixed text of a text row is plain text.' );
+		$this->assertSame( '<notallowed>a</notallowed>', $rows[2]['cases'][0]['match'] );
+		$this->assertSame( '<em>b</em><script src="https://example.org/unsafe.js"></script>', $rows[2]['cases'][0]['output']['fixed'] );
 		$this->assertFalse( $this->refused( $feed ) );
 
 		// Written without the editor, the meta is sanitized by its own callback.
@@ -1487,9 +1487,9 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Without `unfiltered_html` only the texts written as HTML (templates, fixed texts of a row of type HTML) go
-	 * through wp_kses_post(); the other free texts are plain text: their tags go, but `&`, `<` and `>` stay as
-	 * typed, so a text to match still matches and a URL keeps its query string.
+	 * Regression: without `unfiltered_html` only the texts written as HTML (templates, fixed texts of a row of type
+	 * HTML) go through wp_kses_post(); the other free texts are plain text, kept as typed (`x<y` was cut at `<`),
+	 * so a text to match still matches and a URL keeps its query string.
 	 */
 	public function test_plain_free_texts_keep_their_characters_without_unfiltered_html() {
 		$this->without_unfiltered_html();
@@ -1500,7 +1500,7 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 				'kind'    => 'lookup',
 				'type'    => 'string',
 				'inputs'  => array( '*' => 'core.slug' ),
-				'cases'   => array( array( 'match' => 'R&D', 'output' => array( 'fixed' => 'a < b' ) ) ),
+				'cases'   => array( array( 'match' => 'R&D', 'output' => array( 'fixed' => 'x<y' ) ) ),
 				'default' => array( 'fixed' => 'Tom & Jerry <script>alert(1)</script>' ),
 			),
 			array( 'key' => 'cond', 'kind' => 'condition', 'type' => 'string', 'inputs' => array( '*' => 'core.slug' ), 'operator' => 'one_of', 'matches' => array( 'R&D', 'x < 5' ), 'then' => array( 'fixed' => '&lt;b&gt;bold&lt;/b&gt;' ) ),
@@ -1513,10 +1513,10 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 		$saved = Feed_Meta::mapping( $feed )['rows'];
 		$this->assertFalse( $this->refused( $feed ) );
 		$this->assertSame( 'R&D', $saved[0]['cases'][0]['match'] );
-		$this->assertSame( 'a < b', $saved[0]['cases'][0]['output']['fixed'] );
-		$this->assertSame( 'Tom & Jerry ', $saved[0]['default']['fixed'], 'Scripts go also from plain texts.' );
+		$this->assertSame( 'x<y', $saved[0]['cases'][0]['output']['fixed'] );
+		$this->assertSame( 'Tom & Jerry <script>alert(1)</script>', $saved[0]['default']['fixed'], 'A plain text is not HTML.' );
 		$this->assertSame( array( 'R&D', 'x < 5' ), $saved[1]['matches'] );
-		$this->assertSame( 'bold', $saved[1]['then']['fixed'], 'A tag typed as entities does not come back as a tag.' );
+		$this->assertSame( '&lt;b&gt;bold&lt;/b&gt;', $saved[1]['then']['fixed'], 'Entities are not decoded.' );
 		$this->assertSame( 'https://example.org/?a=1&b=2', $saved[2]['values']['*'] );
 		// HTML texts still go through wp_kses_post(): the script tags go (before WordPress 7 their content stays as text).
 		$this->assertStringStartsWith( 'R&amp;D <em>x</em>', $saved[3]['values']['*'] );
@@ -1580,8 +1580,8 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A mapping that the sanitizing makes invalid (two lines of a lookup table that become the same) is refused
-	 * with its errors, and the saved mapping stays: it is never lost in silence.
+	 * A mapping that the sanitizing makes invalid (two lines of a lookup table that become the same once the
+	 * control characters go) is refused with its errors, and the saved mapping stays: it is never lost in silence.
 	 */
 	public function test_a_mapping_made_invalid_by_the_sanitizing_is_refused() {
 		$this->without_unfiltered_html();
@@ -1595,7 +1595,7 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 			'inputs' => array( '*' => 'core.slug' ),
 			'cases'  => array(
 				array( 'match' => 'a', 'output' => array( 'fixed' => 'x' ) ),
-				array( 'match' => '<notallowed>a</notallowed>', 'output' => array( 'fixed' => 'y' ) ),
+				array( 'match' => "a\x07", 'output' => array( 'fixed' => 'y' ) ),
 			),
 		);
 		$this->submit( $feed, $this->fields( array( 'mapping' => $this->mapping_json( array( $lookup ) ) ) ) );
@@ -1606,39 +1606,33 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Regression: a text to match written as a tag encoded six times passed the check of the editor in one form and
-	 * was decoded further by the meta sanitizer, which made it equal to another line and stored no mapping at all,
-	 * while the editor reported a save. The text is now refused when it is checked: the saved mapping stays and the
-	 * editor says so. A text with `&` and `<` that settles is stored as it was typed.
+	 * Regression: a text to match written as a tag encoded six times was decoded by the sanitizing until it became
+	 * equal to another line. A plain text is now kept as typed, entities included, so it is stored as it was
+	 * checked and previewed.
 	 */
-	public function test_a_text_that_the_sanitizing_cannot_settle_is_refused() {
+	public function test_a_text_with_entities_is_stored_as_typed() {
 		$this->without_unfiltered_html();
 		$feed = $this->feed();
-		$this->submit( $feed, $this->fields() );
 
 		$encoded = htmlspecialchars( '<b>a</b>', ENT_QUOTES );
 		for ( $level = 1; $level < 6; $level++ ) {
 			$encoded = str_replace( '&', '&amp;', $encoded );
 		}
-		$lookup = static fn( string $match ): array => array(
+		$lookup = array(
 			'key'    => 'look',
 			'kind'   => 'lookup',
 			'type'   => 'string',
 			'inputs' => array( '*' => 'core.slug' ),
 			'cases'  => array(
 				array( 'match' => 'a', 'output' => array( 'fixed' => 'x' ) ),
-				array( 'match' => $match, 'output' => array( 'fixed' => 'y' ) ),
+				array( 'match' => $encoded, 'output' => array( 'fixed' => 'y' ) ),
 			),
 		);
 
-		$this->submit( $feed, $this->fields( array( 'mapping' => $this->mapping_json( array( $lookup( $encoded ) ) ) ) ) );
+		$this->submit( $feed, $this->fields( array( 'mapping' => $this->mapping_json( array( $lookup ) ) ) ) );
 
-		$this->assertSame( array( 'title' ), array_column( Feed_Meta::mapping( $feed )['rows'], 'key' ), 'The saved mapping stays.' );
-		$this->assertSame( 'not_saved', $this->notices( $feed )['mapping'] );
-
-		$this->submit( $feed, $this->fields( array( 'mapping' => $this->mapping_json( array( $lookup( 'R&D <3' ) ) ) ) ) );
-
-		$this->assertSame( 'R&D <3', Feed_Meta::mapping( $feed )['rows'][0]['cases'][1]['match'] );
+		$this->assertFalse( $this->refused( $feed ) );
+		$this->assertSame( $encoded, Feed_Meta::mapping( $feed )['rows'][0]['cases'][1]['match'] );
 	}
 
 	/**

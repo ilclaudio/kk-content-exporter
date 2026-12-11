@@ -823,6 +823,29 @@ class KKCE_Rule_Evaluator_Unit_Test extends KKCE_Unit_Test_Case {
 	}
 
 	/**
+	 * Regression: a text to match and the value of the input are compared with their basic entities decoded on
+	 * both sides (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&#039;`), so `R&amp;D` stored by WordPress in a title matches
+	 * the typed `R&D`, and the other way round.
+	 */
+	public function test_a_lookup_compares_the_texts_with_their_entities_decoded() {
+		$row = $this->lookup(
+			'meta.status',
+			array(
+				'cases' => array(
+					array( 'match' => 'R&D', 'output' => array( 'fixed' => 'rd' ) ),
+					array( 'match' => 'a &lt; b', 'output' => array( 'fixed' => 'less' ) ),
+					array( 'match' => 'say "hi"', 'output' => array( 'fixed' => 'quote' ) ),
+				),
+			)
+		);
+
+		$this->assertSame( 'rd', Rule_Evaluator::evaluate( $row, 'post', $this->reader( array( 'meta.status' => 'R&amp;D' ) ) )['value'] );
+		$this->assertSame( 'rd', Rule_Evaluator::evaluate( $row, 'post', $this->reader( array( 'meta.status' => 'R&D' ) ) )['value'] );
+		$this->assertSame( 'less', Rule_Evaluator::evaluate( $row, 'post', $this->reader( array( 'meta.status' => 'a < b' ) ) )['value'] );
+		$this->assertSame( 'quote', Rule_Evaluator::evaluate( $row, 'post', $this->reader( array( 'meta.status' => 'say &quot;hi&quot;' ) ) )['value'] );
+	}
+
+	/**
 	 * Without a matching case: the default (none gives no value; a fixed text, a source, or the input as it is).
 	 */
 	public function test_a_lookup_without_a_matching_case_gives_the_default() {
@@ -1026,6 +1049,12 @@ class KKCE_Rule_Evaluator_Unit_Test extends KKCE_Unit_Test_Case {
 			'contains: part of a number'  => array( 'contains', array( '20' ), 2026, 'yes' ),
 			'contains: part of an element' => array( 'contains', array( 'Event' ), array( 'Events' ), 'no' ),
 			'contains: missing'           => array( 'contains', array( 'Events' ), null, 'no' ),
+			'equals: entity in the value' => array( 'equals', array( 'R&D' ), 'R&amp;D', 'yes' ),
+			'equals: entity in the match' => array( 'equals', array( 'R&amp;D' ), 'R&D', 'yes' ),
+			'not equals: entity'          => array( 'not_equals', array( 'R&D' ), 'R&amp;D', 'no' ),
+			'one of: entity'              => array( 'one_of', array( 'x', 'a < b' ), 'a &lt; b', 'yes' ),
+			'contains: entity in a text'  => array( 'contains', array( 'R&D' ), 'News from R&amp;D', 'yes' ),
+			'contains: entity in a list'  => array( 'contains', array( "Tom's" ), array( 'Tom&#039;s' ), 'yes' ),
 		);
 	}
 

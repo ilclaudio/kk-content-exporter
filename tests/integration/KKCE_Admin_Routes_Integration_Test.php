@@ -353,7 +353,7 @@ class KKCE_Admin_Routes_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The preview checks the mapping as the save does: the free texts are sanitized, with or without
+	 * The preview checks the mapping as the save does: the free texts are sanitized (`Feed_Meta::sanitize_free_texts()`), with or without
 	 * `unfiltered_html` (the preview shows what the feed would export), and a mapping that the sanitizing makes
 	 * invalid is refused with the same errors.
 	 */
@@ -362,7 +362,7 @@ class KKCE_Admin_Routes_Integration_Test extends WP_UnitTestCase {
 		self::factory()->post->create( array( 'post_status' => 'publish', 'post_name' => 'a' ) );
 		$text    = '<script>alert(1)</script><b>x</b>';
 		$fixed   = $this->mapping( array( array( 'key' => 'v', 'kind' => 'fixed', 'type' => 'html', 'values' => array( '*' => $text ) ) ) );
-		$emptied = $this->mapping( array( array( 'key' => 'v', 'kind' => 'fixed', 'type' => 'string', 'values' => array( '*' => '<b></b>' ) ) ) );
+		$emptied = $this->mapping( array( array( 'key' => 'v', 'kind' => 'fixed', 'type' => 'string', 'values' => array( '*' => "\0" ) ) ) );
 		$lookup  = $this->mapping(
 			array(
 				array(
@@ -372,7 +372,7 @@ class KKCE_Admin_Routes_Integration_Test extends WP_UnitTestCase {
 					'inputs' => array( '*' => 'core.slug' ),
 					'cases'  => array(
 						array( 'match' => 'a', 'output' => array( 'fixed' => 'x' ) ),
-						array( 'match' => '<notallowed>a</notallowed>', 'output' => array( 'fixed' => 'y' ) ),
+						array( 'match' => "a\x07", 'output' => array( 'fixed' => 'y' ) ),
 					),
 				),
 			)

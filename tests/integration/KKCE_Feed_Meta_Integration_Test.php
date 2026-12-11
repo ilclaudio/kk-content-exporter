@@ -250,4 +250,41 @@ class KKCE_Feed_Meta_Integration_Test extends WP_UnitTestCase {
 
 		$this->assertSame( array( 'version' => 1, 'rows' => array() ), Feed_Meta::mapping( $feed ) );
 	}
+
+	/**
+	 * Regression: the free texts of a mapping stored outside the sanitizer are sanitized when read, so a script
+	 * written to the database in an HTML text is never exported; the plain texts and a valid mapping are read as
+	 * they are stored.
+	 */
+	public function test_the_free_texts_of_a_stored_mapping_are_sanitized_when_read() {
+		global $wpdb;
+
+		$rows = array(
+			array( 'key' => 'html', 'kind' => 'fixed', 'type' => 'html', 'values' => array( '*' => '<em>x</em><script>alert(1)</script>' ) ),
+			array( 'key' => 'page', 'kind' => 'template', 'type' => 'html', 'templates' => array( '*' => '<a href="javascript:alert(1)" onclick="x()">{core.title}</a>' ) ),
+			array( 'key' => 'text', 'kind' => 'fixed', 'type' => 'string', 'values' => array( '*' => 'x<y & R&amp;D' ) ),
+		);
+		$feed = self::factory()->post->create( array( 'post_type' => 'kkce_feed' ) );
+		// Simulates a value written outside the sanitizer: bypassed on purpose.
+		$wpdb->insert(
+			$wpdb->postmeta,
+			array(
+				'post_id'    => $feed,
+				'meta_key'   => '_kkce_mapping',
+				'meta_value' => wp_json_encode( array( 'version' => 1, 'rows' => $rows ) ),
+			)
+		);
+		wp_cache_delete( $feed, 'post_meta' );
+
+		$read = Feed_Meta::mapping( $feed )['rows'];
+
+		$this->assertStringStartsWith( '<em>x</em>', $read[0]['values']['*'] );
+		$this->assertStringNotContainsString( '<script', $read[0]['values']['*'] );
+		$this->assertStringNotContainsString( 'javascript:', $read[1]['templates']['*'] );
+		$this->assertStringNotContainsString( 'onclick', $read[1]['templates']['*'] );
+		$this->assertSame( 'x<y & R&amp;D', $read[2]['values']['*'], 'A plain text is read as it is stored.' );
+
+		Feed_Meta::save_mapping( $feed, (string) wp_json_encode( array( 'version' => 1, 'rows' => $rows ) ) );
+		$this->assertSame( Feed_Meta::mapping( $feed ), json_decode( (string) get_post_meta( $feed, '_kkce_mapping', true ), true ), 'A stored mapping is read unchanged.' );
+	}
 }

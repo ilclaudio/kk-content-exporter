@@ -8,6 +8,7 @@ Notable changes, following [Keep a Changelog](https://keepachangelog.com/en/1.1.
 - Updated development dependencies and test environments.
 ### Fixed
 - Improved mapping reliability, international URLs, field discovery, admin feedback and cleanup.
+- Plain mapping texts are kept as typed, and lookups and conditions match texts that contain HTML entities.
 ### Security
 - Strengthened configuration validation, sanitization, output protection and REST request handling.
 

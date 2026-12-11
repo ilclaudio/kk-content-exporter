@@ -147,13 +147,26 @@ final class Feed_Meta {
 	 * Mapping of a feed, read back and checked again.
 	 *
 	 * The text is checked on every read, not only on write: a value stored outside the sanitizer (damaged
-	 * database, direct write) gives an empty mapping, never a half-read one.
+	 * database, direct write) gives an empty mapping, never a half-read one. Its free texts go through
+	 * `sanitize_free_texts()` again, so a text written to the database without the sanitizer is exported sanitized;
+	 * a stored mapping is already sanitized, so this changes nothing for it. A mapping that this makes invalid
+	 * reads as empty.
 	 *
 	 * @param int $feed_id ID of the feed.
 	 * @return array{version: int, rows: list<array<string, mixed>>}
 	 */
 	public static function mapping( int $feed_id ): array {
-		return Output\Mapping_Validator::parse( get_post_meta( $feed_id, self::META_MAPPING, true ) ) ?? Output\Mapping::blank();
+		$mapping = Output\Mapping_Validator::parse( get_post_meta( $feed_id, self::META_MAPPING, true ) );
+		if ( null === $mapping ) {
+			return Output\Mapping::blank();
+		}
+
+		$sanitized = self::sanitize_free_texts( $mapping );
+		if ( $sanitized === $mapping ) {
+			return $mapping;
+		}
+
+		return Output\Mapping_Validator::parse( wp_json_encode( $sanitized ) ) ?? Output\Mapping::blank();
 	}
 
 	/**
@@ -225,7 +238,8 @@ final class Feed_Meta {
 	 * every user: also with `unfiltered_html` (operator decision of 2026-12-08), because a feed is read by other
 	 * systems and its texts must not depend on the capability of who saved them. Texts written as HTML
 	 * (`Output\Mapping::map_free_texts()`) go through `wp_kses_post()`, as the content of a post; the other ones
-	 * are plain text (`sanitize_plain_text()`).
+	 * are plain text (`sanitize_plain_text()`). The one sanitizing of the save, of the preview and of the read
+	 * (`mapping()`): it gives back a sanitized mapping unchanged.
 	 *
 	 * The other parts of a mapping (keys, rules, types, sources, options) are checked against closed lists by
 	 * `Mapping_Validator`, so they are never arbitrary.
@@ -238,37 +252,20 @@ final class Feed_Meta {
 	}
 
 	/**
-	 * A free text that is not HTML: every tag goes (`wp_kses()`
-	 * with no allowed tag), then the characters that kses turned into entities come back (`&`, `<`, `>` and
-	 * quotes), so a text to match or a URL keeps what was typed. Such a text is never written as HTML: it is
-	 * compared, or converted to its type on output.
-	 *
-	 * The step is repeated until the text no longer changes, so a tag typed as entities (`&lt;script&gt;`)
-	 * does not come back as a tag. The result is stable: sanitizing it again gives it back unchanged, so the meta
-	 * sanitizer, which runs this a second time when the mapping is stored, keeps the text that was checked and
-	 * previewed. A text that does not settle within the rounds (a tag written as entities many times) cannot be
-	 * made stable: it becomes empty, which the validation refuses where a text is required.
+	 * A free text that is not HTML, kept as it was typed: `<`, `&`, entities, quotes and tags are plain characters
+	 * here. Such a text is never written as HTML: it is compared (lookup and condition rows, `Rule_Evaluator`), or
+	 * converted to its type on output (`Normalizer`) and encoded in JSON, which is what protects the systems that
+	 * read the feed (operator decision of 2026-12-11). Only what is never text goes: the null byte and the other
+	 * control characters (tab and line feed stay), and the line breaks become line feeds. A mapping is decoded from
+	 * JSON, so its texts are always valid UTF-8. The result is stable: sanitizing it again changes nothing.
 	 *
 	 * @param string $text Text.
 	 * @return string
 	 */
 	private static function sanitize_plain_text( string $text ): string {
-		// Scripts and styles go with their content, as in wp_strip_all_tags(): kses keeps it as text before
-		// WordPress 7, so the result would depend on the version.
-		$text = (string) preg_replace( '@<(script|style)[^>]*?>.*?</\1>@si', '', $text );
+		$text = str_replace( array( "\r\n", "\r" ), "\n", $text );
 
-		for ( $round = 0; $round < 5; $round++ ) {
-			$plain = wp_specialchars_decode( wp_kses( $text, 'strip' ), ENT_QUOTES );
-			if ( $plain === $text ) {
-				return $plain;
-			}
-			$text = $plain;
-		}
-
-		// The tags left by the last round go; the result is kept only when another round would not change it.
-		$text = wp_kses( $text, 'strip' );
-
-		return wp_specialchars_decode( wp_kses( $text, 'strip' ), ENT_QUOTES ) === $text ? $text : '';
+		return (string) preg_replace( '/[\x00-\x08\x0B-\x1F\x7F\x{80}-\x{9F}]/u', '', $text );
 	}
 
 	/**

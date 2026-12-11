@@ -220,11 +220,11 @@ class KKCE_Feed_Meta_Unit_Test extends KKCE_Unit_Test_Case {
 	}
 
 	/**
-	 * The free texts go through wp_kses_post() (here strip_tags(), the WordPress function is mocked) with or
-	 * without `unfiltered_html` (operator decision of 2026-12-08). A mapping that the sanitizing makes invalid is
-	 * not stored.
+	 * The texts written as HTML go through wp_kses_post() (here strip_tags(), the WordPress function is mocked)
+	 * with or without `unfiltered_html` (operator decision of 2026-12-08). A mapping that the sanitizing makes
+	 * invalid is not stored.
 	 */
-	public function test_sanitize_mapping_sanitizes_free_texts_with_and_without_unfiltered_html() {
+	public function test_sanitize_mapping_sanitizes_html_texts_with_and_without_unfiltered_html() {
 		$json = '{"version":1,"rows":[{"key":"t","kind":"template","type":"html","templates":{"*":"<script>x</script>ok"}}]}';
 
 		$this->use_json_encode( true );
@@ -234,57 +234,93 @@ class KKCE_Feed_Meta_Unit_Test extends KKCE_Unit_Test_Case {
 		$this->assertSame( 'xok', json_decode( Feed_Meta::sanitize_mapping( $json ), true )['rows'][0]['templates']['*'] );
 
 		$duplicate = '{"version":1,"rows":[{"key":"l","kind":"lookup","type":"string","inputs":{"*":"core.slug"},'
-			. '"cases":[{"match":"a","output":{"fixed":"x"}},{"match":"<b>a</b>","output":{"fixed":"y"}}]}]}';
+			. '"cases":[{"match":"a","output":{"fixed":"x"}},{"match":"a\u0000","output":{"fixed":"y"}}]}]}';
 		$this->assertSame( '', Feed_Meta::sanitize_mapping( $duplicate ), 'Two lines that become the same: not stored.' );
 	}
 
 	/**
-	 * Regression: the sanitizing of a plain free text is stable, so the meta sanitizer, which runs it a second time
-	 * when the mapping is stored, keeps the text that was checked and previewed. A text that does not settle within
-	 * the rounds of the sanitizer (a tag written as entities many times) becomes empty, which the validation refuses
-	 * where a text is required; texts that settle keep their value.
+	 * Regression: a free text that is not HTML is kept as it was typed, also with `<`, `&`, entities, quotes and
+	 * tags (it is plain text: it is compared, or converted to its type on output, never written as HTML). Sanitizing
+	 * it again changes nothing.
 	 *
-	 * @dataProvider unstable_text_provider
+	 * @dataProvider plain_text_provider
+	 *
+	 * @param string $text Text of a fixed value.
+	 */
+	public function test_plain_free_texts_keep_what_was_typed( string $text ) {
+		$this->use_json_encode();
+		$mapping = $this->fixed_text_mapping( $text );
+
+		$this->assertSame( $mapping, Feed_Meta::sanitize_free_texts( $mapping ) );
+	}
+
+	/**
+	 * Data for test_plain_free_texts_keep_what_was_typed().
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public function plain_text_provider(): array {
+		return array(
+			'less than'        => array( 'x<y' ),
+			'spaced less than' => array( 'a < b' ),
+			'heart'            => array( 'I <3 it' ),
+			'entity'           => array( 'R&amp;D' ),
+			'ampersand'        => array( 'R&D & co' ),
+			'percent'          => array( '50%' ),
+			'url with query'   => array( 'https://example.org/?a=1&b=2' ),
+			'quotes'           => array( "say \"hi\", it's" ),
+			'tag'              => array( '<b>bold</b>' ),
+			'script as text'   => array( '<script>alert(1)</script>' ),
+			'tab and newline'  => array( "a\tb\nc" ),
+			'accents'          => array( "caff\u{e8} \u{4e2d}\u{6587}" ),
+		);
+	}
+
+	/**
+	 * A free text that is not HTML loses only what is never text: the null byte and the other control characters
+	 * (tab and line feed stay); the line breaks become line feeds. Sanitizing it again changes nothing.
+	 *
+	 * @dataProvider control_text_provider
 	 *
 	 * @param string $text     Text of a fixed value.
 	 * @param string $expected Text after the sanitizing.
 	 */
-	public function test_the_sanitizing_of_a_plain_text_is_stable( string $text, string $expected ) {
+	public function test_plain_free_texts_lose_the_control_characters( string $text, string $expected ) {
 		$this->use_json_encode();
-		$mapping = array(
-			'version' => 1,
-			'rows'    => array( array( 'key' => 'k', 'kind' => 'fixed', 'type' => 'string', 'values' => array( '*' => $text ) ) ),
-		);
 
-		$once  = Feed_Meta::sanitize_free_texts( $mapping );
-		$twice = Feed_Meta::sanitize_free_texts( $once );
+		$once = Feed_Meta::sanitize_free_texts( $this->fixed_text_mapping( $text ) );
 
 		$this->assertSame( $expected, $once['rows'][0]['values']['*'] );
-		$this->assertSame( $once, $twice, 'A second sanitizing changes nothing.' );
+		$this->assertSame( $once, Feed_Meta::sanitize_free_texts( $once ), 'A second sanitizing changes nothing.' );
 	}
 
 	/**
-	 * Data for test_the_sanitizing_of_a_plain_text_is_stable().
+	 * Data for test_plain_free_texts_lose_the_control_characters().
 	 *
 	 * @return array<string, array{0: string, 1: string}>
 	 */
-	public function unstable_text_provider(): array {
-		$encoded = static function ( string $text, int $levels ): string {
-			$text = htmlspecialchars( $text, ENT_QUOTES );
-			for ( $level = 1; $level < $levels; $level++ ) {
-				$text = str_replace( '&', '&amp;', $text );
-			}
-			return $text;
-		};
-
+	public function control_text_provider(): array {
 		return array(
-			'tag encoded 3 times'  => array( $encoded( '<b>x</b>', 3 ), 'x' ),
-			'tag encoded 5 times'  => array( $encoded( '<b>x</b>', 5 ), 'x' ),
-			'tag encoded 6 times'  => array( $encoded( '<b>x</b>', 6 ), '' ),
-			'tag encoded 10 times' => array( $encoded( '<b>x</b>', 10 ), '' ),
-			'nested tags only'     => array( $encoded( '<b><i></i></b>', 6 ), '' ),
-			'ampersand kept'       => array( 'R&D & co', 'R&D & co' ),
-			'quotes kept'          => array( 'say "hi"', 'say "hi"' ),
+			'null byte'       => array( "a\0b", 'ab' ),
+			'bell'            => array( "a\x07b", 'ab' ),
+			'escape'          => array( "a\x1B[31mb", 'a[31mb' ),
+			'delete'          => array( "a\x7Fb", 'ab' ),
+			'c1 control'      => array( "a\u{9B}b", 'ab' ),
+			'windows newline' => array( "a\r\nb", "a\nb" ),
+			'old mac newline' => array( "a\rb", "a\nb" ),
+		);
+	}
+
+	/**
+	 * A mapping with one fixed text value of a text row.
+	 *
+	 * @param string $text Text.
+	 * @return array{version: int, rows: list<array<string, mixed>>}
+	 */
+	private function fixed_text_mapping( string $text ): array {
+		return array(
+			'version' => 1,
+			'rows'    => array( array( 'key' => 'k', 'kind' => 'fixed', 'type' => 'string', 'values' => array( '*' => $text ) ) ),
 		);
 	}
 

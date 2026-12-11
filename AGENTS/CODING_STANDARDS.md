@@ -114,7 +114,14 @@ https://developer.wordpress.org/apis/security/validating/, https://developer.wor
   submitted text. A valid mapping is rebuilt by the validator from closed lists (rules, types, sources, options);
   its free texts (values, templates, texts to match, fixed outputs) are sanitized for every user, also with
   `unfiltered_html` (`Feed_Meta::sanitize_free_texts()`; operator decision of 2026-12-08): HTML texts through `wp_kses_post()`, as WordPress does for
-  post content, the others as plain text without tags that keeps `&` and `<`; the result is validated again.
+  post content; the result is validated again. The same function runs on save, on preview and on every read of
+  the meta (`Feed_Meta::mapping()`), so a text written to the database without the sanitizer is never exported
+  unsanitized. **Plain texts** (operator decision of 2026-12-11): a free text that is not HTML is kept as typed
+  (`<`, `&`, entities, quotes and tags are plain characters); only the null byte and the other control characters
+  go (tab and line feed stay) and line breaks become line feeds. Such a text is never written as HTML: it is
+  compared, or converted to its type on output (`Normalizer`) and encoded in JSON, which is what protects the
+  readers of the feed. Lookups and conditions compare both sides with the basic entities decoded
+  (`Rule_Evaluator::comparable()`), so `R&amp;D` stored by WordPress matches the typed `R&D`.
   A refused mapping is not stored at all: only its errors, reduced to a row number and two keys, without the
   names the user typed. Numbers must be finite (`1e400` is refused).
   **Exception to VALIDATE** (operator decision of 2026-12-08): the mapping JSON is decoded as PHP arrays, which

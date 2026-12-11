@@ -477,9 +477,9 @@ final class Rule_Evaluator {
 		}
 
 		if ( is_string( $input ) && null !== $value && ! self::is_empty( $value ) && is_array( $row['cases'] ?? null ) ) {
-			$text = self::trim_spaces( self::as_text( $value, null === $declared ? null : $declared( $input ), $origin ) );
+			$text = self::comparable( self::trim_spaces( self::as_text( $value, null === $declared ? null : $declared( $input ), $origin ) ) );
 			foreach ( $row['cases'] as $case ) {
-				if ( is_array( $case ) && ( $case['match'] ?? null ) === $text ) {
+				if ( is_array( $case ) && is_string( $case['match'] ?? null ) && self::comparable( $case['match'] ) === $text ) {
 					return self::output( $case['output'] ?? null, $write, $confirmed );
 				}
 			}
@@ -569,15 +569,16 @@ final class Rule_Evaluator {
 			return self::absent();
 		}
 
-		$text = static fn( $item ): string => $empty ? '' : self::trim_spaces( self::as_text( $item, null === $declared ? null : $declared( $input ), $origin ) );
+		$text    = static fn( $item ): string => $empty ? '' : self::comparable( self::trim_spaces( self::as_text( $item, null === $declared ? null : $declared( $input ), $origin ) ) );
+		$matches = array_map( static fn( $expected ) => is_string( $expected ) ? self::comparable( $expected ) : $expected, (array) $matches );
 
 		$true = match ( $operator ) {
 			'empty'      => $empty,
 			'not_empty'  => ! $empty,
-			'equals'     => in_array( $text( $value ), array_slice( (array) $matches, 0, 1 ), true ),
-			'not_equals' => ! in_array( $text( $value ), array_slice( (array) $matches, 0, 1 ), true ),
-			'one_of'     => ! $empty && in_array( $text( $value ), (array) $matches, true ),
-			default      => ! $empty && self::contains( $value, $text, (string) ( ( (array) $matches )[0] ?? '' ), $origin ),
+			'equals'     => in_array( $text( $value ), array_slice( $matches, 0, 1 ), true ),
+			'not_equals' => ! in_array( $text( $value ), array_slice( $matches, 0, 1 ), true ),
+			'one_of'     => ! $empty && in_array( $text( $value ), $matches, true ),
+			default      => ! $empty && self::contains( $value, $text, (string) ( $matches[0] ?? '' ), $origin ),
 		};
 
 		$output = $row[ $true ? 'then' : 'else' ] ?? null;
@@ -590,11 +591,11 @@ final class Rule_Evaluator {
 
 	/**
 	 * Whether a value contains a text: an element of a list equal to the text, or the text inside a single
-	 * value (capital letters included).
+	 * value (capital letters included). Both sides are compared in their `comparable()` form.
 	 *
 	 * @param mixed    $value  Value of the input, not empty.
-	 * @param callable $text   Standard text form of the value of the input.
-	 * @param string   $needle Text to look for.
+	 * @param callable $text   Comparable text form of the value of the input.
+	 * @param string   $needle Text to look for, in its comparable form.
 	 * @param string   $origin Origin of the site.
 	 * @return bool
 	 *
@@ -607,7 +608,7 @@ final class Rule_Evaluator {
 
 		if ( is_array( $value ) ) {
 			foreach ( $value as $item ) {
-				if ( self::trim_spaces( self::as_text( $item, null, $origin ) ) === $needle ) {
+				if ( self::comparable( self::trim_spaces( self::as_text( $item, null, $origin ) ) ) === $needle ) {
 					return true;
 				}
 			}
@@ -615,6 +616,19 @@ final class Rule_Evaluator {
 		}
 
 		return str_contains( $text( $value ), $needle );
+	}
+
+	/**
+	 * Form of a text in the comparisons of `lookup` and `condition` rows: the basic entities (`&amp;`, `&lt;`,
+	 * `&gt;`, `&quot;`, `&#039;`) decoded, on both sides. WordPress stores some texts with these entities (a title
+	 * saved by a user without `unfiltered_html`), while the texts to match are kept as typed: `R&amp;D` and `R&D`
+	 * are the same text. The form is used only to compare, never written.
+	 *
+	 * @param string $text Text.
+	 * @return string
+	 */
+	private static function comparable( string $text ): string {
+		return htmlspecialchars_decode( $text, ENT_QUOTES );
 	}
 
 	/**
