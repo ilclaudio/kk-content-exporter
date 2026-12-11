@@ -342,7 +342,7 @@ final class Feed_Editor {
 		$post_types = array();
 		if ( isset( $_POST[ self::FIELD ]['post_types'] ) ) {
 			// FILTER_REQUIRE_ARRAY keeps the keys, so the shape is checked on the filtered value.
-			$filtered   = is_array( $_POST[ self::FIELD ]['post_types'] )
+			$filtered = is_array( $_POST[ self::FIELD ]['post_types'] )
 				? filter_var(
 					wp_unslash( $_POST[ self::FIELD ]['post_types'] ),
 					FILTER_VALIDATE_REGEXP,
@@ -352,7 +352,10 @@ final class Feed_Editor {
 					)
 				)
 				: null;
-			$post_types = is_array( $filtered ) && Arrays::is_list( $filtered ) ? $filtered : null;
+			// sanitize_key() changes no valid key (the pattern allows only its characters); a refused element stays false.
+			$post_types = is_array( $filtered ) && Arrays::is_list( $filtered )
+				? array_map( static fn( $type ) => is_string( $type ) ? sanitize_key( $type ) : $type, $filtered )
+				: null;
 		}
 
 		// Access: exactly one of the two values, otherwise '' (refused by Feed_Form).
@@ -363,7 +366,7 @@ final class Feed_Editor {
 				FILTER_VALIDATE_REGEXP,
 				array( 'options' => array( 'regexp' => '/\A(?:' . Feed_Meta::ACCESS_PUBLIC . '|' . Feed_Meta::ACCESS_AUTHENTICATED . ')\z/' ) )
 			);
-			$access = is_string( $valid ) ? $valid : '';
+			$access = is_string( $valid ) ? sanitize_key( $valid ) : '';
 		}
 
 		// Status: a checkbox. Not sent means off; sent, it must be exactly '1', otherwise null (refused by Feed_Form,
@@ -379,7 +382,7 @@ final class Feed_Editor {
 		$per_page = '';
 		if ( isset( $_POST[ self::FIELD ]['per_page'] ) ) {
 			$valid    = filter_var( wp_unslash( $_POST[ self::FIELD ]['per_page'] ), FILTER_VALIDATE_INT );
-			$per_page = is_int( $valid ) ? (string) $valid : '';
+			$per_page = is_int( $valid ) ? (string) intval( $valid ) : '';
 		}
 
 		// The submitted slug is validated, never repaired: filter_var() gives it back unchanged when it has the
@@ -393,7 +396,8 @@ final class Feed_Editor {
 				FILTER_VALIDATE_REGEXP,
 				array( 'options' => array( 'regexp' => '/\A\s*(?:' . Feed_Validator::SLUG_PATTERN . ')?\s*\z/' ) )
 			);
-			$slug  = is_string( $valid ) ? $valid : '!';
+			// sanitize_text_field() only trims the spaces the pattern allows at the ends, as Feed_Form does.
+			$slug = is_string( $valid ) ? sanitize_text_field( $valid ) : '!';
 		}
 
 		$input = array(
@@ -403,12 +407,6 @@ final class Feed_Editor {
 			'active'     => $active,
 			'per_page'   => $per_page,
 		);
-
-		// The mapping is a JSON document: a text sanitizer would break its syntax. submitted_mapping() decodes it and
-		// rebuilds a valid mapping from the known rules, sources and types, sanitizes its free texts, and drops a
-		// refused one. Without the field (the editor works without JavaScript) the saved mapping is not touched.
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON document, validated and rebuilt by Catalog_Validator; free texts go through wp_kses_post().
-		$raw_mapping = isset( $_POST[ self::FIELD ]['mapping'] ) ? wp_unslash( $_POST[ self::FIELD ]['mapping'] ) : null;
 
 		$current = self::current_values( $post_id );
 		$result  = Feed_Form::process(
@@ -421,9 +419,17 @@ final class Feed_Editor {
 			)
 		);
 
-		$mapping = self::submitted_mapping( $raw_mapping, $result['values']['post_types'] );
-		$rows    = null !== $mapping && array() === $mapping['errors'] ? $mapping['rows'] : count( Feed_Meta::mapping( $post_id )['rows'] );
-		$result  = Feed_Form::require_rows( $result, $rows > 0 );
+		// The mapping is a JSON document: a text sanitizer would break its syntax. sanitize_submitted_mapping() decodes
+		// it, rebuilds a valid mapping from the known rules, sources and types, sanitizes its free texts field by field
+		// (wp_kses_post() or plain text), and drops a refused one. Without the field (the editor works without
+		// JavaScript) the saved mapping is not touched.
+		$mapping = isset( $_POST[ self::FIELD ]['mapping'] )
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON document, sanitized field by field by the method it is passed to.
+			? self::sanitize_submitted_mapping( wp_unslash( $_POST[ self::FIELD ]['mapping'] ), $result['values']['post_types'] )
+			: null;
+
+		$rows   = null !== $mapping && array() === $mapping['errors'] ? $mapping['rows'] : count( Feed_Meta::mapping( $post_id )['rows'] );
+		$result = Feed_Form::require_rows( $result, $rows > 0 );
 		if ( null !== $mapping && array() !== $mapping['errors'] ) {
 			$result['errors']['mapping'] = 'not_saved';
 		}
@@ -640,19 +646,14 @@ final class Feed_Editor {
 	 *
 	 * The text is read by `filter_post_data()`, the only caller, after the nonce and the capability are checked.
 	 *
-	 * @param mixed    $raw        Unslashed value of the mapping field, null when the form has no mapping field.
+	 * @param mixed    $raw        Unslashed value of the mapping field.
 	 * @param string[] $post_types Post types of the feed after this save.
-	 * @return array{text: string, errors: list<array{row: int, field: string, code: string}>, rows: int}|null
+	 * @return array{text: string, errors: list<array{row: int, field: string, code: string}>, rows: int}
 	 *         `text` is the canonical form of a valid mapping, empty for a refused one.
-	 *         Null when the form has no mapping field (the editor works without JavaScript).
 	 *
 	 * @phpstan-param list<string> $post_types
 	 */
-	private static function submitted_mapping( $raw, array $post_types ): ?array {
-		if ( null === $raw ) {
-			return null;
-		}
-
+	private static function sanitize_submitted_mapping( $raw, array $post_types ): array {
 		$result = Feed_Meta::check_submitted_mapping( $raw, Catalog_Factory::for_post_types( $post_types ) );
 
 		$text = '';
