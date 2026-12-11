@@ -95,8 +95,10 @@ logic is in `bin/release-functions.php` (`KKCE_Release_Build_Unit_Test`).
 1. refuses to run when the working tree has uncommitted changes (`-- --allow-dirty` to override, for
    trial builds only), so a package always matches a commit;
 2. runs `composer run check` (`-- --skip-checks` to override);
-3. copies to `build/kk-content-exporter/` every file that `.distignore` does not exclude
-   (`.distignore` is the single list of exclusions; its syntax is described at its top);
+3. copies to `build/kk-content-exporter/` every file tracked by Git (`git ls-files`) that `.distignore`
+   does not exclude (`.distignore` is the single list of exclusions; its syntax is described at its top).
+   A file ignored by Git never enters the package; with `--allow-dirty`, tracked files are copied as they
+   are in the working tree and new files not yet added to Git are left out;
 4. refuses the package when it contains a development file anyway (safety net in
    `kkce_release_forbidden_files()`, a `languages/` folder included: translations come from
    translate.wordpress.org), when a required file is missing (main file, `uninstall.php`, `readme.txt`,

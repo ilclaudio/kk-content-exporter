@@ -62,6 +62,29 @@ function kkce_release_is_excluded( string $relative, array $patterns ): bool {
 }
 
 /**
+ * Files of the package: the files tracked by Git, less those excluded by .distignore.
+ *
+ * The list comes from Git, never from walking the folder, so a file ignored by Git (a local review, notes, a
+ * configuration) cannot enter the package even when .distignore does not name it.
+ *
+ * @param string       $ls_files Output of `git ls-files -z`: paths separated by NUL bytes.
+ * @param list<string> $patterns Patterns of .distignore.
+ * @return list<string> Paths relative to the plugin root, sorted, without duplicates.
+ */
+function kkce_release_package_files( string $ls_files, array $patterns ): array {
+	$files = array();
+	foreach ( explode( "\0", $ls_files ) as $path ) {
+		$path = str_replace( '\\', '/', $path );
+		if ( '' !== $path && ! kkce_release_is_excluded( $path, $patterns ) ) {
+			$files[ $path ] = true;
+		}
+	}
+	$files = array_keys( $files );
+	sort( $files );
+	return $files;
+}
+
+/**
  * Package paths that must never be shipped, whatever .distignore says (safety net).
  *
  * @param list<string> $files Paths relative to the package root.

@@ -98,6 +98,21 @@ class KKCE_Release_Build_Unit_Test extends KKCE_Unit_Test_Case {
 	}
 
 	/**
+	 * Regression: the package is built from the files tracked by Git (`git ls-files -z`), filtered by .distignore,
+	 * never by walking the folder, so a file ignored by Git (a local review, notes, a configuration) cannot enter it.
+	 * Paths are sorted, without duplicates or empty entries; a name with spaces or quotes is kept as it is.
+	 */
+	public function test_package_files_come_from_the_tracked_files() {
+		$tracked = implode( "\0", array( 'readme.txt', 'includes/class-plugin.php', 'tests/unit/A_Test.php', 'README.md', 'assets/js/feed-editor.js', 'includes/debug.log', 'assets/css/a b "c".css', 'readme.txt' ) ) . "\0";
+
+		$this->assertSame(
+			array( 'assets/css/a b "c".css', 'assets/js/feed-editor.js', 'includes/class-plugin.php', 'readme.txt' ),
+			kkce_release_package_files( $tracked, $this->distignore() )
+		);
+		$this->assertSame( array(), kkce_release_package_files( '', $this->distignore() ), 'No tracked file, no package file.' );
+	}
+
+	/**
 	 * Missing required files are reported.
 	 */
 	public function test_missing_required_files_are_reported() {

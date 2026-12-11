@@ -5,8 +5,10 @@
  * Usage: composer run build:zip [-- --allow-dirty] [-- --skip-checks]
  *
  * Steps: (1) unless --allow-dirty, the working tree must be clean, so the package matches a commit;
- * (2) unless --skip-checks, `composer run check` must pass; (3) the files not excluded by .distignore
- * are copied to build/kk-content-exporter/; (4) the package is verified: no development file and no
+ * (2) unless --skip-checks, `composer run check` must pass; (3) the files tracked by Git (`git ls-files`;
+ * a file ignored by Git never enters the package) and not excluded by .distignore are copied to
+ * build/kk-content-exporter/; with --allow-dirty, tracked files are copied as they are in the working tree
+ * and new files not yet added to Git are left out; (4) the package is verified: no development file and no
  * translation file (translations come from translate.wordpress.org, AGENTS/I18N.md), required files
  * present, versions aligned; (5) the ZIP is written with the folder
  * `kk-content-exporter/` at its root. Exit code 0 on success, 1 on any failure. Non-interactive.
@@ -51,7 +53,7 @@ function kkce_build_remove_dir( string $dir ): void {
 if ( ! in_array( '--allow-dirty', $kkce_options, true ) ) {
 	exec( 'git -C ' . escapeshellarg( $kkce_root ) . ' status --porcelain 2>&1', $kkce_status, $kkce_code );
 	if ( 0 !== $kkce_code ) {
-		kkce_build_fail( 'cannot read the Git status (use --allow-dirty outside a Git checkout).' );
+		kkce_build_fail( 'cannot read the Git status (the package is built from a Git checkout).' );
 	}
 	if ( array() !== $kkce_status ) {
 		kkce_build_fail( "the working tree has uncommitted changes; commit them or use --allow-dirty:\n  " . implode( "\n  ", $kkce_status ) );
@@ -78,22 +80,17 @@ if ( '' === $kkce_distignore ) {
 }
 $kkce_patterns = kkce_release_parse_distignore( $kkce_distignore );
 
-$kkce_iterator = new RecursiveIteratorIterator(
-	new RecursiveCallbackFilterIterator(
-		new RecursiveDirectoryIterator( $kkce_root, FilesystemIterator::SKIP_DOTS ),
-		static function ( SplFileInfo $file ) use ( $kkce_root, $kkce_patterns ): bool {
-			$relative = substr( str_replace( '\\', '/', $file->getPathname() ), strlen( $kkce_root ) + 1 );
-			return ! kkce_release_is_excluded( $relative, $kkce_patterns );
-		}
-	)
-);
-$kkce_files = array();
-foreach ( $kkce_iterator as $kkce_file ) {
-	if ( $kkce_file->isFile() ) {
-		$kkce_files[] = substr( str_replace( '\\', '/', $kkce_file->getPathname() ), strlen( $kkce_root ) + 1 );
+// Only the files tracked by Git: a file ignored by Git never enters the package, whatever .distignore says.
+$kkce_ls_files = shell_exec( 'git -C ' . escapeshellarg( $kkce_root ) . ' ls-files -z' );
+if ( ! is_string( $kkce_ls_files ) || '' === $kkce_ls_files ) {
+	kkce_build_fail( 'cannot list the files tracked by Git (the package is built from a Git checkout).' );
+}
+$kkce_files = kkce_release_package_files( $kkce_ls_files, $kkce_patterns );
+foreach ( $kkce_files as $kkce_relative ) {
+	if ( ! is_file( $kkce_root . '/' . $kkce_relative ) ) {
+		kkce_build_fail( "a tracked file is missing from the working tree: {$kkce_relative}" );
 	}
 }
-sort( $kkce_files );
 
 // 4. Verify the package.
 $kkce_forbidden    = kkce_release_forbidden_files( $kkce_files );
