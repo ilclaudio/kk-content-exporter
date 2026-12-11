@@ -109,3 +109,27 @@ test( 'field fallbacks and fixed values keep post type exceptions after saving',
 	await expect( savedLang.getByLabel( 'Value (For Pages)' ) ).toHaveValue( 'en' );
 	await expect( savedLang.getByLabel( 'Output type' ) ).toHaveValue( 'string' );
 } );
+
+test( 'an option accepted only by an unchecked post type is dropped and the feed saves', async ( { page } ) => {
+	// Saved: the general value is the title, which accepts no option; the exception for pages reads the content,
+	// which accepts "Raw content", turned on.
+	const data = createFixtures( 'field-options', {
+		post_types: [ 'post', 'page' ],
+		posts: [ { title: 'E2E options post' } ],
+		pages: [ { title: 'E2E options page' } ],
+		rows: [ { key: 'body', kind: 'field', type: 'string', sources: { '*': [ 'core.title' ], page: [ 'core.content' ] }, options: { raw: true } } ],
+	} );
+	const box = await openFeed( page, data.feed );
+	const field = box.locator( 'input[name="kkce_feed[mapping]"]' );
+
+	// Regression: once pages are unchecked, only the sources of the post types still read count, as on the server.
+	const catalog = page.waitForResponse( response => response.url().includes( 'kkce-admin/v1/catalog' ) );
+	await page.locator( '#kkce_feed_settings input[name="kkce_feed[post_types][]"][value="page"]' ).uncheck();
+	await catalog;
+	await expect.poll( async () => JSON.parse( await field.inputValue() ).rows[ 0 ].options ).toBeUndefined();
+
+	await saveFeed( page );
+	await expect( box.locator( '.kkce-mapping-refused' ) ).toHaveCount( 0 );
+	// The exception of the unchecked post type is kept, without the option.
+	expect( JSON.parse( await field.inputValue() ).rows ).toEqual( [ { key: 'body', kind: 'field', type: 'string', sources: { '*': [ 'core.title' ], page: [ 'core.content' ] } } ] );
+} );

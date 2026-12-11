@@ -1068,14 +1068,29 @@
 		}
 
 		/**
-		 * Options accepted by the sources of a row, from the catalog.
+		 * Options accepted by the sources of a row, from the catalog. As on the server, the sources of an exception
+		 * for a post type that the feed no longer reads do not count: they are kept in the row but not read.
 		 *
 		 * @param {Object} row Row of the mapping.
 		 * @return {string[]} Option names.
 		 */
 		function acceptedOptions( row ) {
 			const accepted = [];
-			rowSources( row ).forEach( function ( id ) {
+			let sources = rowSources( row );
+			if ( 'field' === row.kind && row.sources ) {
+				sources = [];
+				Object.keys( row.sources ).forEach( function ( scope ) {
+					if ( '*' !== scope && -1 === catalog.post_types.indexOf( scope ) ) {
+						return;
+					}
+					( Array.isArray( row.sources[ scope ] ) ? row.sources[ scope ] : [] ).forEach( function ( id ) {
+						if ( id && -1 === sources.indexOf( String( id ) ) ) {
+							sources.push( String( id ) );
+						}
+					} );
+				} );
+			}
+			sources.forEach( function ( id ) {
 				const source = findSource( id );
 				( source ? source.options : [] ).forEach( function ( option ) {
 					if ( -1 === accepted.indexOf( option ) ) {
