@@ -3,7 +3,7 @@
 Notable changes, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/). Versions before 1.0.3 were development and review builds.
 
-## [1.0.3] - 2026-12-11
+## [1.0.3] - 2026-12-12
 ### Changed
 - Updated development dependencies and test environments.
 ### Fixed
