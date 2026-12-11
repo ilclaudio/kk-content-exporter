@@ -372,7 +372,9 @@ final class Normalizer {
 			return null;
 		}
 
-		$url = trim( $value, ' ' );
+		// Spaces, tabs and line breaks at the ends go (a URL saved from a text area or an import); a null byte
+		// stays and is refused below, as every control character inside the URL.
+		$url = trim( $value, " \t\n\r\x0B" );
 		if ( str_starts_with( $url, '/' ) && ! str_starts_with( $url, '//' ) ) {
 			if ( '' === $origin ) {
 				return null;

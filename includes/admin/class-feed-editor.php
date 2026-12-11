@@ -342,7 +342,7 @@ final class Feed_Editor {
 		$post_types = array();
 		if ( isset( $_POST[ self::FIELD ]['post_types'] ) ) {
 			// FILTER_REQUIRE_ARRAY keeps the keys, so the shape is checked on the filtered value.
-			$filtered = is_array( $_POST[ self::FIELD ]['post_types'] )
+			$filtered   = is_array( $_POST[ self::FIELD ]['post_types'] )
 				? filter_var(
 					wp_unslash( $_POST[ self::FIELD ]['post_types'] ),
 					FILTER_VALIDATE_REGEXP,
@@ -352,10 +352,7 @@ final class Feed_Editor {
 					)
 				)
 				: null;
-			// sanitize_key() changes no valid key (the pattern allows only its characters); a refused element stays false.
-			$post_types = is_array( $filtered ) && Arrays::is_list( $filtered )
-				? array_map( static fn( $type ) => is_string( $type ) ? sanitize_key( $type ) : $type, $filtered )
-				: null;
+			$post_types = is_array( $filtered ) && Arrays::is_list( $filtered ) ? $filtered : null;
 		}
 
 		// Access: exactly one of the two values, otherwise '' (refused by Feed_Form).
@@ -366,7 +363,7 @@ final class Feed_Editor {
 				FILTER_VALIDATE_REGEXP,
 				array( 'options' => array( 'regexp' => '/\A(?:' . Feed_Meta::ACCESS_PUBLIC . '|' . Feed_Meta::ACCESS_AUTHENTICATED . ')\z/' ) )
 			);
-			$access = is_string( $valid ) ? sanitize_key( $valid ) : '';
+			$access = is_string( $valid ) ? $valid : '';
 		}
 
 		// Status: a checkbox. Not sent means off; sent, it must be exactly '1', otherwise null (refused by Feed_Form,
@@ -382,7 +379,7 @@ final class Feed_Editor {
 		$per_page = '';
 		if ( isset( $_POST[ self::FIELD ]['per_page'] ) ) {
 			$valid    = filter_var( wp_unslash( $_POST[ self::FIELD ]['per_page'] ), FILTER_VALIDATE_INT );
-			$per_page = is_int( $valid ) ? (string) intval( $valid ) : '';
+			$per_page = is_int( $valid ) ? (string) $valid : '';
 		}
 
 		// The submitted slug is validated, never repaired: filter_var() gives it back unchanged when it has the
@@ -396,8 +393,7 @@ final class Feed_Editor {
 				FILTER_VALIDATE_REGEXP,
 				array( 'options' => array( 'regexp' => '/\A\s*(?:' . Feed_Validator::SLUG_PATTERN . ')?\s*\z/' ) )
 			);
-			// sanitize_text_field() only trims the spaces the pattern allows at the ends, as Feed_Form does.
-			$slug = is_string( $valid ) ? sanitize_text_field( $valid ) : '!';
+			$slug  = is_string( $valid ) ? $valid : '!';
 		}
 
 		$input = array(

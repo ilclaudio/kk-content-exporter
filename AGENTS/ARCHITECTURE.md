@@ -324,7 +324,8 @@ integer range (including values with leading zeros), and refuses null bytes befo
 These invalid numbers and dates give `null`, like every row without a value.
 
 URL conversion retains Unicode hostnames (IRI form) without requiring `intl`, and percent-encodes
-non-ASCII bytes, spaces and non-URI punctuation in the path, query and fragment. It validates UTF-8,
+non-ASCII bytes, spaces and non-URI punctuation in the path, query and fragment. Spaces, tabs and line breaks at
+the ends are removed first (a URL saved from a text area); a null byte is not. It validates UTF-8,
 rejects raw markup, backslashes, controls, authority whitespace and malformed percent escapes, then
 checks the URL structure with an ASCII projection of its authority through `FILTER_VALIDATE_URL`.
 Existing escapes, separators, IPv6 literals and ports are preserved. This is structural validation,

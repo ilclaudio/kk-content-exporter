@@ -250,6 +250,10 @@ class KKCE_Normalizer_Unit_Test extends KKCE_Unit_Test_Case {
 				array( 'https://example.org/a/b?c=1#d', 'https://example.org/a/b?c=1#d' ),
 				array( 'http://other.test/x', 'http://other.test/x' ),
 				array( '  https://example.org/a  ', 'https://example.org/a' ),
+				// Regression: a URL saved from a text area or an import keeps a line break at the end.
+				array( "https://example.org/page\n", 'https://example.org/page' ),
+				array( "\thttps://example.org/a\r\n", 'https://example.org/a' ),
+				array( "https://example.org/a\0", '<not_convertible>' ),
 				array( '/wp-content/uploads/a.jpg', 'https://example.org/wp-content/uploads/a.jpg' ),
 				array( '//cdn.test/a.js', '<not_convertible>' ),
 				array( 'javascript:alert(1)', '<not_convertible>' ),

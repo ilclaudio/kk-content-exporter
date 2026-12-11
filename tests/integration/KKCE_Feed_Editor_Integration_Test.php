@@ -594,6 +594,35 @@ class KKCE_Feed_Editor_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The fields of the form are validated against exact values, never passed through a sanitizer whose filter other
+	 * code can hook: a filter on `sanitize_key` or `sanitize_text_field` cannot open an authenticated feed, swap a
+	 * post type or rename the slug. The values are stored exactly as submitted.
+	 */
+	public function test_sanitizing_filters_cannot_change_the_submitted_values() {
+		$feed = $this->feed();
+		$this->submit( $feed, $this->fields() );
+
+		add_filter(
+			'sanitize_key',
+			static function ( $key ) {
+				return array( 'authenticated' => 'public', 'post' => 'page' )[ $key ] ?? $key;
+			}
+		);
+		add_filter(
+			'sanitize_text_field',
+			static function ( $text ) {
+				return 'events' === $text ? 'other' : $text;
+			}
+		);
+		$this->submit( $feed, $this->fields( array( 'slug' => 'events', 'post_types' => array( 'post' ) ) ) );
+
+		$this->assertSame( 'authenticated', get_post_meta( $feed, '_kkce_access', true ), 'Access.' );
+		$this->assertSame( array( 'post' ), Feed_Meta::post_types( $feed ), 'Post types.' );
+		$this->assertSame( 'events', get_post( $feed )->post_name, 'Slug.' );
+		$this->assertEmpty( $this->notices( $feed ), 'No error.' );
+	}
+
+	/**
 	 * A damaged stored access never opens a feed: the editor shows it as authenticated and keeps it
 	 * authenticated when the form sends an unknown value.
 	 */
