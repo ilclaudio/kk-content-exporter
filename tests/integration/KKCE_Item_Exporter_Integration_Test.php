@@ -421,6 +421,42 @@ class KKCE_Item_Exporter_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Regression: the protocol check of an HTML template covers every URL attribute that WordPress checks in the
+	 * content of a post (`wp_kses_uri_attributes()`, read at export time so its filter applies), not a fixed
+	 * subset: `longdesc` and `usemap` of an image, which `wp_kses_post()` allows in the template, cannot carry
+	 * `javascript:` from a custom field, also typed with entities; allowed and fragment URLs stay as they are.
+	 */
+	public function test_html_templates_check_every_url_attribute_of_wordpress() {
+		$post = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+		add_post_meta( $post, 'link', 'javascript:alert(1)' );
+		add_post_meta( $post, 'encoded', 'java&#09;script&#58;alert(1)' );
+		add_post_meta( $post, 'description', 'https://example.org/desc' );
+		add_post_meta( $post, 'map', '#map' );
+		add_filter(
+			'wp_kses_uri_attributes',
+			static function ( $attributes ) {
+				$attributes[] = 'data-link';
+				return $attributes;
+			}
+		);
+		$mapping = $this->mapping(
+			array(
+				array( 'key' => 'longdesc', 'kind' => 'template', 'type' => 'html', 'templates' => array( '*' => '<img src="/a.jpg" alt="" longdesc="{meta.link}">' ) ),
+				array( 'key' => 'usemap', 'kind' => 'template', 'type' => 'html', 'templates' => array( '*' => '<img src="/a.jpg" alt="" usemap="{meta.encoded}">' ) ),
+				array( 'key' => 'filtered', 'kind' => 'template', 'type' => 'html', 'templates' => array( '*' => '<span data-link="{meta.link}">x</span>' ) ),
+				array( 'key' => 'allowed', 'kind' => 'template', 'type' => 'html', 'templates' => array( '*' => '<img src="/a.jpg" alt="" longdesc="{meta.description}" usemap="{meta.map}">' ) ),
+			)
+		);
+
+		$item = Item_Exporter::export( get_post( $post ), $mapping );
+
+		$this->assertStringNotContainsString( 'script', $item['longdesc'] );
+		$this->assertStringNotContainsString( 'script', $item['usemap'] );
+		$this->assertStringNotContainsString( 'script', $item['filtered'] );
+		$this->assertSame( '<img src="/a.jpg" alt="" longdesc="https://example.org/desc" usemap="#map">', $item['allowed'] );
+	}
+
+	/**
 	 * Regression: an author without `unfiltered_html` writes a straight quote in the excerpt of a real post. Placed by
 	 * an HTML template inside a quoted attribute, the excerpt stays the value of that attribute and cannot add an
 	 * event handler to the tag of the administrator; in text it stays HTML.
