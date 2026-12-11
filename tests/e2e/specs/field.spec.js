@@ -43,6 +43,24 @@ test( 'field fallbacks and fixed values keep post type exceptions after saving',
 	await row.getByRole( 'button', { name: 'Add exception', exact: true } ).click();
 	await row.getByRole( 'group', { name: 'For Pages' } ).getByLabel( 'Field', { exact: true } ).selectOption( 'core.slug' );
 
+	// Template temporarily requires text, but returning to Field must restore its previous output type.
+	for ( const type of [ 'number', 'datetime', 'auto' ] ) {
+		await row.getByLabel( 'Output type' ).selectOption( type );
+		await row.getByLabel( 'Rule', { exact: true } ).selectOption( 'template' );
+		await expect( row.getByLabel( 'Output type' ) ).toHaveValue( 'string' );
+		await row.getByLabel( 'Rule', { exact: true } ).selectOption( 'field' );
+		await expect( row.getByLabel( 'Output type' ) ).toHaveValue( type );
+		const mapping = JSON.parse( await box.locator( 'input[name="kkce_feed[mapping]"]' ).inputValue() );
+		expect( mapping.rows.find( item => 'summary' === item.key ).type ).toBe( type );
+	}
+	// An explicit type selection still belongs to the row and follows a later rule change.
+	await row.getByLabel( 'Output type' ).selectOption( 'number' );
+	await row.getByLabel( 'Rule', { exact: true } ).selectOption( 'template' );
+	await row.getByLabel( 'Output type' ).selectOption( 'html' );
+	await row.getByLabel( 'Rule', { exact: true } ).selectOption( 'field' );
+	await expect( row.getByLabel( 'Output type' ) ).toHaveValue( 'html' );
+	await row.getByLabel( 'Output type' ).selectOption( 'auto' );
+
 	// The options of the excerpt are advanced options: a closed section whose title sums up what is set.
 	const advanced = row.locator( 'details.kkce-mapping-advanced' );
 	await expect( advanced.locator( 'summary' ) ).toHaveText( 'Advanced options' );

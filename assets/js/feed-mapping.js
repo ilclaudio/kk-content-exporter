@@ -2751,6 +2751,10 @@
 
 			if ( control.classList.contains( 'kkce-mapping-type' ) ) {
 				row.data.type = control.value;
+				// An explicit choice belongs to the row, unlike a temporary type required by a rule.
+				Object.values( row.stash || {} ).forEach( function ( saved ) {
+					saved.type = control.value;
+				} );
 			} else if ( control.classList.contains( 'kkce-mapping-kind' ) ) {
 				if ( control.value === row.data.kind ) {
 					return;
@@ -2767,9 +2771,10 @@
 				};
 				const next = ( row.stash && row.stash[ control.value ] ) || blank[ control.value ];
 				row.stash = Object.assign( {}, row.stash, { [ previous.kind ]: previous } );
-				// The key and the output type belong to the row, not to the rule: they follow the change.
+				// Keep the previous rule's type on return; a new rule inherits the current type. Explicit type
+				// selections update the saved rules above, while a temporary Template conversion stays local.
 				next.key = previous.key;
-				next.type = previous.type || 'auto';
+				next.type = next.type || previous.type || 'auto';
 				if ( undefined !== previous.max_length ) {
 					next.max_length = previous.max_length;
 				} else {

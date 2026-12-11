@@ -113,6 +113,35 @@ class KKCE_Release_Build_Unit_Test extends KKCE_Unit_Test_Case {
 	}
 
 	/**
+	 * Regression: svn:prepare mirrored the stage folder, where a file left by a failed removal was published too.
+	 * It now mirrors the files of the release ZIP: the entries below the plugin folder, without the folders,
+	 * sorted. A ZIP with an entry outside the plugin folder, a parent or absolute path, a backslash or no file is
+	 * refused (null).
+	 */
+	public function test_zip_files_are_the_files_below_the_plugin_folder() {
+		$this->assertSame(
+			array( 'includes/class-plugin.php', 'kk-content-exporter.php', 'readme.txt' ),
+			kkce_release_zip_files( array( 'kk-content-exporter/', 'kk-content-exporter/readme.txt', 'kk-content-exporter/includes/', 'kk-content-exporter/kk-content-exporter.php', 'kk-content-exporter/includes/class-plugin.php' ) )
+		);
+
+		$refused = array(
+			'outside the folder' => array( 'kk-content-exporter/readme.txt', 'other/readme.txt' ),
+			'root file'          => array( 'kk-content-exporter/readme.txt', 'readme.txt' ),
+			'parent path'        => array( 'kk-content-exporter/../evil.php' ),
+			'dot segment'        => array( 'kk-content-exporter/./readme.txt' ),
+			'empty segment'      => array( 'kk-content-exporter//readme.txt' ),
+			'backslash'          => array( 'kk-content-exporter\\readme.txt' ),
+			'absolute'           => array( '/kk-content-exporter/readme.txt' ),
+			'duplicate'          => array( 'kk-content-exporter/readme.txt', 'kk-content-exporter/readme.txt' ),
+			'folders only'       => array( 'kk-content-exporter/', 'kk-content-exporter/includes/' ),
+			'empty'              => array(),
+		);
+		foreach ( $refused as $label => $entries ) {
+			$this->assertNull( kkce_release_zip_files( $entries ), $label );
+		}
+	}
+
+	/**
 	 * Missing required files are reported.
 	 */
 	public function test_missing_required_files_are_reported() {

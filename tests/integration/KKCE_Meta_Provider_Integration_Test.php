@@ -291,6 +291,79 @@ class KKCE_Meta_Provider_Integration_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * WordPress stores false as an empty string: an existing registered boolean must still export false.
+	 *
+	 * @dataProvider registered_boolean_provider
+	 *
+	 * @param bool      $exists   Whether the meta exists.
+	 * @param mixed     $value    Value written through WordPress.
+	 * @param bool|null $expected Exported boolean, or null for a missing or structured value.
+	 */
+	public function test_registered_boolean_values_survive_export( bool $exists, $value, ?bool $expected ) {
+		register_post_meta( 'kkce_event', 'kkce_open', array( 'type' => 'boolean', 'single' => true ) );
+		$event = $this->event( $exists ? array( 'kkce_open' => $value ) : array() );
+		$rows  = array();
+		foreach ( array( 'auto', 'boolean' ) as $type ) {
+			$rows[] = array( 'key' => $type, 'kind' => 'field', 'type' => $type, 'sources' => array( '*' => array( 'meta.kkce_open' ) ) );
+		}
+		$rows[] = array(
+			'key' => 'lookup', 'kind' => 'lookup', 'type' => 'string',
+			'inputs' => array( '*' => 'meta.kkce_open' ),
+			'cases' => array( array( 'match' => 'false', 'output' => array( 'fixed' => 'closed' ) ) ),
+			'default' => array( 'fixed' => 'other' ),
+		);
+		$rows[] = array(
+			'key' => 'condition', 'kind' => 'condition', 'type' => 'string',
+			'inputs' => array( '*' => 'meta.kkce_open' ), 'operator' => 'equals', 'matches' => array( 'false' ),
+			'then' => array( 'fixed' => 'closed' ), 'else' => array( 'fixed' => 'other' ),
+		);
+
+		$item = Item_Exporter::export( $event, array( 'version' => 1, 'rows' => $rows ) );
+		$this->assertSame( $expected, $item['auto'] );
+		$this->assertSame( $expected, $item['boolean'] );
+		$this->assertSame( false === $expected ? 'closed' : 'other', $item['lookup'] );
+		$this->assertSame( false === $expected ? 'closed' : 'other', $item['condition'] );
+		if ( $exists && false === $value ) {
+			$this->assertSame( '', get_post_meta( $event->ID, 'kkce_open', true ), 'WordPress stores false as empty text.' );
+			$this->assertFalse( Meta_Provider::value( $event, 'meta.kkce_open' ) );
+		}
+	}
+
+	/**
+	 * Stored values, including missing and malformed data, for an explicitly registered boolean source.
+	 *
+	 * @return array<string, array{bool, mixed, bool|null}>
+	 */
+	public static function registered_boolean_provider(): array {
+		return array(
+			'false'       => array( true, false, false ),
+			'true'        => array( true, true, true ),
+			'zero'        => array( true, '0', false ),
+			'one'         => array( true, '1', true ),
+			'empty'       => array( true, '', false ),
+			'missing'     => array( false, null, null ),
+			'structure'   => array( true, array( false ), null ),
+			'hostile text' => array( true, '<script>alert(1)</script>', null ),
+		);
+	}
+
+	/**
+	 * Only the effective boolean registration changes empty text; missing and other text sources stay as before.
+	 */
+	public function test_empty_boolean_metadata_respects_registration_scope() {
+		register_meta( 'post', 'kkce_global_flag', array( 'type' => 'boolean', 'single' => true ) );
+		register_meta( 'post', 'kkce_global_override', array( 'type' => 'boolean', 'single' => true ) );
+		register_post_meta( 'kkce_event', 'kkce_global_override', array( 'type' => 'string', 'single' => true ) );
+		$event = $this->event( array( 'kkce_global_flag' => false, 'kkce_global_override' => '', 'plain_empty' => '' ) );
+
+		$this->assertFalse( Meta_Provider::value( $event, 'meta.kkce_global_flag' ) );
+		$this->assertSame( '', Meta_Provider::value( $event, 'meta.kkce_global_override' ) );
+		$this->assertSame( '', Meta_Provider::value( $event, 'meta.plain_empty' ) );
+		delete_post_meta( $event->ID, 'kkce_global_flag' );
+		$this->assertNull( Meta_Provider::value( $event, 'meta.kkce_global_flag' ) );
+	}
+
+	/**
 	 * Keys typed by the administrator are listed with the others for every post type of the feed; the keys that
 	 * cannot be a source are given back as refused and are not listed.
 	 */

@@ -80,8 +80,8 @@ final class Meta_Provider {
 	 *
 	 * @param WP_Post $post Post.
 	 * @param string  $id   Source identifier (`meta.<key>`).
-	 * @return string|int|float|bool|null The value as stored, or null when the key is not selectable, the post
-	 *                                    has no such meta, or the value is a structure.
+	 * @return string|int|float|bool|null The stored scalar (empty text of a registered boolean becomes false),
+	 *                                    or null when the key is not selectable, missing or a structure.
 	 */
 	public static function value( WP_Post $post, string $id ) {
 		$key = Meta_Keys::key_from_source( $id );
@@ -90,6 +90,11 @@ final class Meta_Provider {
 		}
 
 		$value = get_post_meta( $post->ID, $key, true );
+		// WordPress stores false as empty text. Use the effective registration to distinguish it from text;
+		// metadata_exists() above keeps a missing key separate from an explicitly stored false value.
+		if ( '' === $value && 'boolean' === ( self::registrations( $post->post_type )[ $key ]['type'] ?? null ) ) {
+			return false;
+		}
 
 		return is_scalar( $value ) ? $value : null;
 	}

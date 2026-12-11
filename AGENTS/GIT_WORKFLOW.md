@@ -111,11 +111,15 @@ folder is added to the repository, decide whether it ships and update `.distigno
 `KKCE_Release_Build_Unit_Test` in the same change.
 
 `composer run svn:prepare` (after the plugin has been approved on WordPress.org):
+- its source is the release ZIP `build/kk-content-exporter-<version>.zip` (version from `VERSION.txt`), not
+  the stage folder: the ZIP is checked again (every entry inside the plugin folder, no development file,
+  required files present, versions aligned) before anything is done;
 - without options it prints the plan only (dry run);
 - with `-- --apply` it checks out or updates `https://plugins.svn.wordpress.org/kk-content-exporter`
-  in `build/svn/` (`-- --svn-url=` and `-- --dir=` override), mirrors `build/kk-content-exporter/`
-  into `trunk/` (`svn add` / `svn rm`), copies `trunk/` to `tags/<version>/` (refused if the tag
-  exists) and prints `svn status`;
+  in `build/svn/` (`-- --svn-url=` and `-- --dir=` override), mirrors the files of the ZIP into `trunk/`
+  (`svn add` / `svn rm`), checks that `trunk/` holds exactly those files, copies `trunk/` to
+  `tags/<version>/` (refused if the tag exists) and prints `svn status`. Every file operation is checked
+  (also the removals of `build:zip`): a file locked by another program stops the script;
 - it **never** runs `svn commit`: the operator reviews the working copy and commits by hand. AI agents
   never run `svn commit` either. Banners, icons and screenshots for the directory go in the SVN
   `assets/` folder, managed by the operator.

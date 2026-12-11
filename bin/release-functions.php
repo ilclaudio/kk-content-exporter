@@ -85,6 +85,49 @@ function kkce_release_package_files( string $ls_files, array $patterns ): array 
 }
 
 /**
+ * Files of a release ZIP, as paths relative to the plugin folder at its root.
+ *
+ * svn:prepare publishes these files, never the content of a folder: the ZIP holds exactly the verified list of
+ * build:zip. Folder entries (ending with `/`) are skipped. The ZIP is refused when an entry is outside the plugin
+ * folder, has an empty, `.` or `..` segment or a backslash, appears twice, or when it has no file.
+ *
+ * @param list<string> $entries Entry names of the ZIP.
+ * @return list<string>|null Paths, sorted; null when the ZIP is refused.
+ */
+function kkce_release_zip_files( array $entries ): ?array {
+	$prefix = KKCE_RELEASE_SLUG . '/';
+	$files  = array();
+	foreach ( $entries as $entry ) {
+		if ( ! str_starts_with( $entry, $prefix ) || str_contains( $entry, '\\' ) ) {
+			return null;
+		}
+		$relative = substr( $entry, strlen( $prefix ) );
+		if ( '' === $relative || str_ends_with( $relative, '/' ) ) {
+			$relative = rtrim( $relative, '/' );
+			$is_dir   = true;
+		} else {
+			$is_dir = false;
+		}
+		if ( '' !== $relative && array_intersect( explode( '/', $relative ), array( '', '.', '..' ) ) ) {
+			return null;
+		}
+		if ( $is_dir ) {
+			continue;
+		}
+		if ( isset( $files[ $relative ] ) ) {
+			return null;
+		}
+		$files[ $relative ] = true;
+	}
+	if ( array() === $files ) {
+		return null;
+	}
+	$files = array_map( 'strval', array_keys( $files ) );
+	sort( $files );
+	return $files;
+}
+
+/**
  * Package paths that must never be shipped, whatever .distignore says (safety net).
  *
  * @param list<string> $files Paths relative to the package root.

@@ -4,9 +4,12 @@
  *
  * Usage: composer run svn:prepare [-- --apply] [-- --svn-url=<url>] [-- --dir=<path>]
  *
- * Without --apply (the default) it only prints the plan. With --apply it checks out or updates the
- * SVN repository in build/svn/ (or --dir), mirrors build/kk-content-exporter/ into trunk/ (adds new
- * files, removes deleted ones), copies trunk/ to tags/<version>/ and prints `svn status`.
+ * Without --apply (the default) it only checks the release ZIP and prints the plan. With --apply it checks out or
+ * updates the SVN repository in build/svn/ (or --dir), mirrors the files of the release ZIP
+ * build/kk-content-exporter-<version>.zip into trunk/ (adds new files, removes deleted ones), checks that trunk/
+ * holds exactly those files, copies trunk/ to tags/<version>/ and prints `svn status`. The ZIP, not the stage
+ * folder, is the source: it holds the list verified by build:zip, and a file left in the folder by a failed
+ * removal is never published. Every file operation is checked: a failure stops the script.
  * It NEVER runs `svn commit`: the operator reviews the status and commits by hand.
  *
  * @package KKCE
@@ -53,23 +56,58 @@ function kkce_svn( array $args ): array {
 	return $output;
 }
 
-$kkce_stage = $kkce_root . '/build/' . KKCE_RELEASE_SLUG;
-if ( ! is_file( $kkce_stage . '/' . KKCE_RELEASE_SLUG . '.php' ) ) {
-	kkce_svn_fail( 'build/' . KKCE_RELEASE_SLUG . '/ not found: run composer run build:zip first.' );
+// The release ZIP of the version in VERSION.txt, checked again as build:zip checks the package.
+$kkce_version  = trim( (string) file_get_contents( $kkce_root . '/VERSION.txt' ) );
+$kkce_zip_path = $kkce_root . '/build/' . KKCE_RELEASE_SLUG . '-' . $kkce_version . '.zip';
+$kkce_zip      = new ZipArchive();
+if ( ! is_file( $kkce_zip_path ) || true !== $kkce_zip->open( $kkce_zip_path, ZipArchive::RDONLY ) ) {
+	kkce_svn_fail( 'build/' . basename( $kkce_zip_path ) . ' not found or unreadable: run composer run build:zip first.' );
 }
+$kkce_entries = array();
+for ( $kkce_index = 0; $kkce_index < $kkce_zip->numFiles; $kkce_index++ ) {
+	$kkce_entries[] = (string) $kkce_zip->getNameIndex( $kkce_index );
+}
+$kkce_files = kkce_release_zip_files( $kkce_entries );
+if ( null === $kkce_files ) {
+	kkce_svn_fail( 'the ZIP is not a release package (an entry outside the ' . KKCE_RELEASE_SLUG . '/ folder, or no file): rebuild it.' );
+}
+$kkce_forbidden = kkce_release_forbidden_files( $kkce_files );
+if ( array() !== $kkce_forbidden ) {
+	kkce_svn_fail( "the ZIP holds development files: rebuild it.\n  " . implode( "\n  ", $kkce_forbidden ) );
+}
+$kkce_missing = kkce_release_missing_files( $kkce_files );
+if ( array() !== $kkce_missing ) {
+	kkce_svn_fail( "the ZIP misses required files: rebuild it.\n  " . implode( "\n  ", $kkce_missing ) );
+}
+
+/**
+ * Content of a file of the release ZIP.
+ *
+ * @param ZipArchive $zip      The release ZIP.
+ * @param string     $relative Path relative to the plugin folder.
+ * @return string
+ */
+function kkce_svn_zip_file( ZipArchive $zip, string $relative ): string {
+	$content = $zip->getFromName( KKCE_RELEASE_SLUG . '/' . $relative );
+	if ( false === $content ) {
+		kkce_svn_fail( "cannot read {$relative} from the ZIP." );
+	}
+	return $content;
+}
+
 $kkce_versions = kkce_release_versions(
-	(string) file_get_contents( $kkce_stage . '/' . KKCE_RELEASE_SLUG . '.php' ),
-	(string) file_get_contents( $kkce_stage . '/readme.txt' ),
+	kkce_svn_zip_file( $kkce_zip, KKCE_RELEASE_SLUG . '.php' ),
+	kkce_svn_zip_file( $kkce_zip, 'readme.txt' ),
 	(string) file_get_contents( $kkce_root . '/VERSION.txt' )
 );
 if ( ! kkce_release_versions_agree( $kkce_versions ) ) {
-	kkce_svn_fail( 'the build does not match VERSION.txt: rebuild it. ' . json_encode( $kkce_versions ) );
+	kkce_svn_fail( 'the ZIP does not match VERSION.txt: rebuild it. ' . json_encode( $kkce_versions ) );
 }
 $kkce_version = $kkce_versions['VERSION.txt'];
 
 echo "svn:prepare plan (version {$kkce_version}):\n";
 echo '  1. ' . ( is_dir( $kkce_dir . '/.svn' ) ? "svn update {$kkce_dir}" : "svn checkout {$kkce_url} {$kkce_dir} (trunk, tags list)" ) . "\n";
-echo "  2. mirror build/" . KKCE_RELEASE_SLUG . "/ into {$kkce_dir}/trunk/ (svn add / svn rm)\n";
+echo '  2. mirror the ' . count( $kkce_files ) . ' files of build/' . basename( $kkce_zip_path ) . " into {$kkce_dir}/trunk/ (svn add / svn rm)\n";
 echo "  3. svn copy trunk tags/{$kkce_version}\n";
 echo "  4. print svn status; the commit is yours: svn commit {$kkce_dir} -m \"Release {$kkce_version}\"\n";
 
@@ -101,7 +139,28 @@ if ( file_exists( $kkce_dir . '/tags/' . $kkce_version ) ) {
 	kkce_svn_fail( "tags/{$kkce_version} already exists in {$kkce_dir} (prepared but not committed): commit it or run svn revert -R {$kkce_dir}." );
 }
 
-// Mirror the build into trunk/: remove what is there (except .svn), then copy the build.
+/**
+ * Files below a folder, without the .svn folders: paths relative to the folder, sorted. A link counts as a file.
+ *
+ * @param string $dir Absolute path.
+ * @return list<string>
+ */
+function kkce_svn_tree_files( string $dir ): array {
+	$files = array();
+	$items = new RecursiveIteratorIterator(
+		new RecursiveCallbackFilterIterator(
+			new RecursiveDirectoryIterator( $dir, FilesystemIterator::SKIP_DOTS ),
+			static fn( SplFileInfo $file ): bool => '.svn' !== $file->getFilename()
+		)
+	);
+	foreach ( $items as $item ) {
+		$files[] = substr( str_replace( '\\', '/', $item->getPathname() ), strlen( $dir ) + 1 );
+	}
+	sort( $files );
+	return $files;
+}
+
+// Mirror the ZIP into trunk/: remove what is there (except .svn), then write the files of the ZIP.
 $kkce_trunk = $kkce_dir . '/trunk';
 $kkce_items = new RecursiveIteratorIterator(
 	new RecursiveCallbackFilterIterator(
@@ -111,16 +170,24 @@ $kkce_items = new RecursiveIteratorIterator(
 	RecursiveIteratorIterator::CHILD_FIRST
 );
 foreach ( $kkce_items as $kkce_item ) {
-	$kkce_item->isDir() ? rmdir( $kkce_item->getPathname() ) : unlink( $kkce_item->getPathname() );
-}
-$kkce_source = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $kkce_stage, FilesystemIterator::SKIP_DOTS ), RecursiveIteratorIterator::SELF_FIRST );
-foreach ( $kkce_source as $kkce_item ) {
-	$kkce_target = $kkce_trunk . '/' . substr( str_replace( '\\', '/', $kkce_item->getPathname() ), strlen( $kkce_stage ) + 1 );
-	if ( $kkce_item->isDir() ) {
-		is_dir( $kkce_target ) || mkdir( $kkce_target, 0777, true );
-	} else {
-		copy( $kkce_item->getPathname(), $kkce_target );
+	$kkce_removed = $kkce_item->isDir() && ! $kkce_item->isLink() ? rmdir( $kkce_item->getPathname() ) : unlink( $kkce_item->getPathname() );
+	if ( ! $kkce_removed ) {
+		kkce_svn_fail( 'cannot remove ' . $kkce_item->getPathname() . ' (locked by another program?).' );
 	}
+}
+foreach ( $kkce_files as $kkce_relative ) {
+	$kkce_target = $kkce_trunk . '/' . $kkce_relative;
+	if ( ! is_dir( dirname( $kkce_target ) ) && ! mkdir( dirname( $kkce_target ), 0777, true ) ) {
+		kkce_svn_fail( 'cannot create ' . dirname( $kkce_target ) );
+	}
+	$kkce_content = kkce_svn_zip_file( $kkce_zip, $kkce_relative );
+	if ( strlen( $kkce_content ) !== file_put_contents( $kkce_target, $kkce_content ) ) {
+		kkce_svn_fail( "cannot write {$kkce_target}" );
+	}
+}
+$kkce_zip->close();
+if ( kkce_svn_tree_files( $kkce_trunk ) !== $kkce_files ) {
+	kkce_svn_fail( "trunk/ does not hold exactly the files of the ZIP:\n  extra: " . implode( ', ', array_diff( kkce_svn_tree_files( $kkce_trunk ), $kkce_files ) ) . "\n  missing: " . implode( ', ', array_diff( $kkce_files, kkce_svn_tree_files( $kkce_trunk ) ) ) );
 }
 
 kkce_svn( array( 'add', '--force', '--quiet', $kkce_trunk ) );

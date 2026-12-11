@@ -33,7 +33,8 @@ function kkce_build_fail( string $message ): never {
 }
 
 /**
- * Removes a folder and its content.
+ * Removes a folder and its content; stops when a file or folder cannot be removed (locked by an editor, an
+ * antivirus or an indexer), so the stage never keeps a file of a previous build.
  *
  * @param string $dir Absolute path.
  * @return void
@@ -44,9 +45,14 @@ function kkce_build_remove_dir( string $dir ): void {
 	}
 	$items = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $dir, FilesystemIterator::SKIP_DOTS ), RecursiveIteratorIterator::CHILD_FIRST );
 	foreach ( $items as $item ) {
-		$item->isDir() && ! $item->isLink() ? rmdir( $item->getPathname() ) : unlink( $item->getPathname() );
+		$removed = $item->isDir() && ! $item->isLink() ? rmdir( $item->getPathname() ) : unlink( $item->getPathname() );
+		if ( ! $removed ) {
+			kkce_build_fail( 'cannot remove ' . $item->getPathname() . ' (locked by another program?).' );
+		}
 	}
-	rmdir( $dir );
+	if ( ! rmdir( $dir ) ) {
+		kkce_build_fail( "cannot remove {$dir}" );
+	}
 }
 
 // 1. Clean working tree.
@@ -132,8 +138,8 @@ foreach ( $kkce_files as $kkce_relative ) {
 
 // 5. Write the ZIP.
 $kkce_zip_path = $kkce_build_dir . '/' . KKCE_RELEASE_SLUG . '-' . $kkce_version . '.zip';
-if ( is_file( $kkce_zip_path ) ) {
-	unlink( $kkce_zip_path );
+if ( is_file( $kkce_zip_path ) && ! unlink( $kkce_zip_path ) ) {
+	kkce_build_fail( "cannot remove the previous {$kkce_zip_path}" );
 }
 $kkce_zip = new ZipArchive();
 if ( true !== $kkce_zip->open( $kkce_zip_path, ZipArchive::CREATE | ZipArchive::EXCL ) ) {
