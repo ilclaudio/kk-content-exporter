@@ -12,11 +12,11 @@ Share WordPress content with other websites and applications through custom JSON
 
 == Description ==
 
-KK Content Exporter publishes your WordPress content as custom JSON feeds. Choose which content and fields to include, define the names of the fields, and adapt their values to the structure you need.
+KK Content Exporter publishes WordPress content as custom JSON feeds. Choose the content and fields, name the output fields, and adapt their values to the structure you need.
 
-Use a feed directly to display articles on another website, provide data to a mobile app or publish a custom JSON representation of your content. Feeds can also supply an importer that copies content into another WordPress site or external system.
+Display articles on another website, supply a mobile app or let an importer copy content into another WordPress site or external system.
 
-Combine posts, pages and public custom post types in one JSON feed with a common structure. Mapping rules connect source fields to the names you choose in the JSON output. Define shared rules and add exceptions for each post type, so different source fields can use the same output names.
+Combine posts, pages and public custom post types in one feed. Shared mapping rules and exceptions for each post type let different source fields use the same output names.
 
 Feeds are available through dedicated, read-only REST API endpoints. The original content stays unchanged.
 
@@ -31,7 +31,7 @@ Feeds are available through dedicated, read-only REST API endpoints. The origina
 * Share public feeds or require an Application Password, with pagination and a configurable page limit.
 * Let applications read only what changed, with date filters.
 
-Only published, non-password-protected content and selected fields are exposed. Media attachments cannot be selected as a source; images are shared as URLs. The plugin serves JSON when requested and makes no requests to external services. Applications can use the data directly; importing or synchronizing a separate copy is optional and handled by those applications.
+Only published, non-password-protected content and selected fields are exposed. Media attachments cannot be selected as a source; images are shared as URLs. The plugin makes no requests to external services. Importing or synchronizing a separate copy is optional and handled by the receiving application.
 
 == Installation ==
 
@@ -42,7 +42,7 @@ Only published, non-password-protected content and selected fields are exposed. 
 
 = Create your first feed =
 
-This example creates a public feed of post titles and links. You need at least one published post without a password to see sample data.
+Create a public feed of post titles and links. To see sample data, you need a published post without a password.
 
 1. In the WordPress admin, open **Content Exporter**, add a new feed and name it **News**.
 2. In **Feed settings**, enter `news` in **Slug** and select **Posts** under **Source**.
@@ -51,7 +51,7 @@ This example creates a public feed of post titles and links. You need at least o
 5. Add a second row with **Rule** = **Field**, **Permalink** as the field, and `url` as the **JSON key**.
 6. Check the preview, then turn on **Enable the feed** and click **Publish** (or **Update** for an existing feed). The feed must be both published and enabled.
 
-For examples of every mapping rule, open **Content Exporter > Guide** or follow the guide links in the Mapping box.
+For mapping examples, open **Content Exporter > Guide** or the guide links in the Mapping box.
 
 = Read the feed =
 
@@ -59,40 +59,34 @@ Copy the feed URL shown below **Slug** and open it in your browser. For the exam
 
 `https://example.com/wp-json/kkce/v1/news`
 
-Replace `https://example.com` with your site's address. Applications use an HTTP `GET` request, for example:
+Replace `https://example.com` with your site's address. Applications use HTTP `GET`:
 
     curl 'https://example.com/wp-json/kkce/v1/news?page=1&per_page=10'
 
-This requests ten items from page 1. Increase `page` to continue; `per_page` cannot exceed the maximum in the settings.
+Increase `page` to continue; `per_page` cannot exceed the maximum in the settings.
 
-The JSON response contains `items` (the selected fields), `pagination` (page information) and `meta` (feed information). Items are sorted by modification date, oldest first, then by ID when dates match. Content changes during reading can move items between pages.
+The JSON contains `items`, `pagination` and `meta`. Items are ordered by modification date, oldest first, then ID. Content changes during reading can move items between pages.
 
 = Global settings =
 
 Open **Content Exporter > Settings** to configure all feeds, then click **Save Changes**.
 
-* **Serve the feeds** (on by default): switch all endpoints on or off without deleting their configuration; each feed must also be published and enabled.
-* **Show the feed endpoint in the REST API index** (on by default): allow discovery through `/wp-json/`; hiding it does not restrict access to feed URLs.
-* **Require authentication for all feeds** (off by default): require an authorized user's Application Password even for public feeds; see the FAQ below.
-* **Maximum items per page** (100 by default): cap the page size for all feeds; requests above the maximum are rejected, and large pages may slow down the site.
-* **Date filters** (all on by default): allow `modified_after`, `modified_before` and `published_after`; disabled filters return an error.
-* **Delete all the data of the plugin when the plugin is deleted** (off by default): remove feeds, settings and the plugin's access permission on deletion; deactivation keeps them, and source content is always kept.
+* **Serve the feeds** (default: on): switch all endpoints on or off; each feed must also be published and enabled.
+* **Show the feed endpoint in the REST API index** (default: on): allow discovery through `/wp-json/`; hiding it does not restrict access.
+* **Require authentication for all feeds** (default: off): require an authorized user's Application Password even for public feeds.
+* **Maximum items per page** (default: 100): reject requests above this limit. Large pages may slow down the site.
+* **Date filters** (default: all on): allow `modified_after`, `modified_before` and `published_after`; disabled filters return an error.
+* **Delete all the data of the plugin when the plugin is deleted** (default: off): delete feeds, settings and the plugin's access permission on uninstall. Deactivation keeps them; source content is always kept.
 
 = Diagnostic messages =
 
-The settings page warns when:
-
-* the REST API seems blocked for anonymous requests, for example by a security plugin, so public feeds cannot be read;
-* some feeds require authentication but Application Passwords are not available, which WordPress offers only over HTTPS or locally;
-* enabled feeds export fields confirmed as sensitive or personal: check that this is intended, especially for public feeds.
-
-These messages do not change settings automatically.
+The settings page warns about blocked anonymous REST access, unavailable Application Passwords and enabled feeds exporting fields confirmed as sensitive or personal. Check that sharing these fields is intended, especially for public feeds. These messages do not change settings automatically.
 
 == Frequently Asked Questions ==
 
 = Which custom fields can I export? =
 
-You can select post meta with simple values, such as text, numbers and booleans, or enter a meta key manually. ACF and CMB2 fields can be read as stored post meta; repeaters, groups, relationships and other complex structures are not supported in this version.
+Select simple post meta values (text, numbers, booleans), or enter a meta key manually. ACF and CMB2 fields can be read as stored post meta; repeaters, groups, relationships and other complex structures are not supported.
 
 = Which author details can I export? =
 
@@ -108,32 +102,32 @@ Choose **Authenticated** under **Access** and save the feed. Your application mu
 
 = Which user should an application use to read authenticated feeds? =
 
-Use a dedicated user with only the `kkce_read_export` capability to limit the impact of a leaked password. For example, with WP-CLI:
+Use a dedicated user with only the `kkce_read_export` capability. With WP-CLI:
 
     wp role create kkce_reader "Feed reader"
     wp cap add kkce_reader kkce_read_export
     wp user create feed-reader feed-reader@example.com --role=kkce_reader
     wp user application-password create feed-reader "Importer" --porcelain
 
-The last command prints the Application Password. The application sends it with the user name using HTTP Basic authentication over HTTPS. This role cannot access the dashboard. Without WP-CLI, use a role editor plugin to create the role, then create an Application Password in the user's profile as an administrator.
+The last command prints the Application Password. Send it with the user name using HTTP Basic authentication over HTTPS. This role cannot access the dashboard. Without WP-CLI, create the role with a role editor plugin, then create an Application Password in the user's profile as an administrator.
 
 Revoke the password or delete the user when no longer needed. The plugin never generates or stores passwords. Uninstall cleanup removes its capability, but keeps the custom role.
 
 = How can an application read only what changed? =
 
-Use `modified_after` with a time in ISO 8601 with a time zone, for example `?modified_after=2026-11-01T10:00:00Z`. To read a fixed time window, also set `modified_before`. Process all pages before advancing the saved time for the next reading. The other date filter is `published_after`.
+Use `modified_after` with a time zone, for example `?modified_after=2026-11-01T10:00:00Z`. Add `modified_before` for a fixed time window. Process all pages before advancing the saved time. The other date filter is `published_after`.
 
-Saving an item updates its modification date. Changes made only to custom fields, terms or the featured image by code may leave that date unchanged, so date filters miss them until the item is saved again. Deleted or unpublished items disappear from the feed without a deletion notification. Applications should also read the whole feed periodically to reconcile their copy with the source.
+Saving an item updates its modification date. Code changes only to custom fields, terms or the featured image may leave that date unchanged: date filters miss them until the item is saved again. Deleted or unpublished items disappear without a deletion notification. Read the whole feed periodically to reconcile any imported copy.
 
 = Does it work on a multilingual site? =
 
-Yes, with Polylang. A feed returns every language unless the application adds `lang` with a language code, for example `?lang=en`; items of content types that Polylang does not translate are always included. To export everything in one feed, add the fields **Language code** and **Translation group** to the mapping: each item then says its language, and translations of the same content share the same group. WPML is not supported.
+Yes, with Polylang. Use `?lang=en` to select a language; without `lang`, all languages are returned. Items of post types that Polylang does not translate are always included. Map **Language code** and **Translation group** to identify each item's language and connect translations. WPML is not supported.
 
 = Why does my feed answer "not found"? =
 
 A feed must be published, enabled and have mapping rows, with **Serve the feeds** on in the settings. Draft, pending and scheduled feeds answer "not found" even when enabled. The URL must match the feed's lowercase slug exactly.
 
-A feed restored from the trash starts disabled. If another feed took its slug meanwhile, it comes back without a slug: choose a new one in the editor, which says which slug is taken.
+A restored feed starts disabled. If another feed took its slug, the editor reports it: choose a new slug.
 
 Other errors: a wrong parameter (for example a page size above the maximum, a date without a time zone or an unknown language) gives "bad request" with an explanation; an authenticated feed read without an Application Password gives "unauthorized", and one read by a user without access gives "forbidden".
 
@@ -143,7 +137,7 @@ No. It leaves the original content, its visibility and WordPress's existing REST
 
 = Is the plugin available in my language? =
 
-The plugin is written in English. Translations are made by the community on translate.wordpress.org. When a language pack is available, WordPress installs it automatically on sites in that language. Anyone can contribute a translation.
+The plugin is written in English. Anyone can contribute on translate.wordpress.org. WordPress installs available language packs automatically for the site's language.
 
 = Does the plugin work on a multisite network? =
 
@@ -162,4 +156,3 @@ It works on a single site. Network activation is not supported in this version: 
 
 = 1.0.3 =
 * First public release.
-* Stricter configuration validation and clearer notices for disabled feeds.

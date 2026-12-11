@@ -5,9 +5,9 @@
 [![PHPStan level 8](https://img.shields.io/badge/PHPStan-level%208-brightgreen.svg)](https://phpstan.org/)
 [![Version](https://img.shields.io/github/v/tag/ilclaudio/kk-content-exporter?sort=semver)](https://github.com/ilclaudio/kk-content-exporter/tags)
 
-Share published WordPress content through custom, read-only JSON feeds. Use them to import content
-into other WordPress sites, applications or external systems, with fields and values tailored to the
-destination.
+Share published WordPress content through custom, read-only JSON feeds. Use them directly in other
+websites and applications, or supply an importer that copies content into another system, with fields
+and values tailored to the destination.
 
 Combine posts, pages and custom post types in one feed with a common structure. Define shared mapping
 rules and exceptions for each post type, so different source fields produce the same output keys.
@@ -31,7 +31,7 @@ Version 1.0.3 is prepared for its first public release in the WordPress.org Plug
 2. Build the output with source fields, fixed values, templates, lookup tables and conditions.
    Use per-post-type exceptions to handle different fields or values within the same feed.
 3. Check the live JSON preview, then publish and enable the feed.
-4. Let the receiving system read the feed and handle importing and updating its own content.
+4. Let the receiving system read the feed directly, or handle importing and updating its own copy.
 
 For example, news and events can share `title`, `description` and `url` in one feed, even when their
 descriptions come from different custom fields.

@@ -1,93 +1,64 @@
 # Changelog
 
-All notable changes to KK Content Exporter are documented in this file.
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
-follows [Semantic Versioning](https://semver.org/). The version of the first entry must match
-`VERSION.txt`, the plugin header, `KKCE_VERSION` and the `Stable tag` of `readme.txt`
-(checked by `KKCE_Release_Version_Unit_Test`).
+Notable changes, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
+[Semantic Versioning](https://semver.org/). Versions before 1.0.3 were development and review builds.
 
 ## [1.0.3] - 2026-12-11
 ### Changed
-- Development: update test dependencies and WordPress 7.2 test environments; retain WordPress 6.4 CI coverage.
+- Updated development dependencies and test environments.
 ### Fixed
-- Preserve checked mappings, reject fixed values emptied by sanitizing and improve international URL handling.
-- Correct Unicode whitespace comparisons and hidden custom field discovery.
-- Improve feed notices, settings feedback and post type filtering.
-- Disable restored feeds consistently and complete uninstall cleanup.
+- Improved mapping reliability, international URLs, field discovery, admin feedback and cleanup.
 ### Security
-- Validate configuration and REST parameters strictly; preserve settings on invalid submissions.
-- Sanitize mapping text consistently in preview and save for every user.
-- Harden HTML output, template attributes, URL protocols and sensitive-field confirmations.
-- Escape translated admin text and enforce feed URL and language selection.
+- Strengthened configuration validation, sanitization, output protection and REST request handling.
 
 ## [1.0.2] - 2026-12-03
 ### Security
-- Refused mappings leave the saved configuration unchanged; only errors are retained.
-- Sanitize mapping text for users without permission to post unfiltered HTML.
-- Damaged settings disable feeds and require authentication.
+- Improved handling of refused mappings, mapping text and damaged settings.
 
 ## [1.0.1] - 2026-11-28
 ### Fixed
-- The editor survives malformed rows in a refused mapping draft.
-- A valid items-per-page value is saved as validated.
+- Improved mapping editor recovery and page-size saving.
 ### Removed
-- Bundled Italian translation: translations come from translate.wordpress.org.
+- Bundled translations; language packs come from translate.wordpress.org.
 ### Security
-- A refused mapping is kept as a draft only after decoding and re-encoding, never as submitted.
+- Improved handling of refused mapping drafts.
 
 ## [1.0.0] - 2026-11-27
 ### Added
-- Guide for developers of a feed reader (`docs/`, repository only).
+- Feed reader developer guide.
 ### Changed
-- Italian translation reviewed for consistent terms.
-- Development: stricter CI, monthly dependency updates, code clean-ups.
+- Improved translations, development checks and dependency maintenance.
 ### Removed
-- Development note on the Plugins screen.
+- Development notice on the Plugins screen.
 ### Fixed
-- Post meta registered for every post type keep their declared type.
-- Output type Automatic: a key has the same JSON type in every item.
-- Very large page numbers or sizes return an empty page instead of an error.
+- Corrected field typing and pagination edge cases.
 ### Security
-- The preview warns when an author display name is the login name.
+- Added preview warnings for author names that reveal a login.
 
 ## [0.0.4] - 2026-11-25
 ### Added
-- Feed endpoint `GET /wp-json/kkce/v1/<slug>`: pages, stable order, public or Application Password access.
-- Date filters `modified_after`, `modified_before`, `published_after`; optional `lang` with Polylang.
-- Fields: featured image URL, taxonomy terms, site and item language, translation group.
-- Guide page with one tab per rule; setting to hide the endpoint from the REST API index.
-- Warnings for unpublished feeds and author logins; FAQ on a read-only feed user.
-- Development: Insomnia route runner, Polylang integration suite.
+- Paginated feed endpoints, authentication, date filters and Polylang support.
+- Image, taxonomy and language sources; built-in guide and diagnostics.
 ### Changed
-- Mapping editor redesigned (form layout, collapsible rows, compact preview); feed status as an on/off switch.
-- A page of a feed costs the same queries whatever its size.
+- Redesigned the mapping editor and optimized feed queries.
 ### Fixed
-- Only the feed editor changes a feed slug; a restored feed never takes another feed's address.
-- Preview: no "not known" error for fields of another post type, no unsaved-changes warning on item choice.
-- 401 responses of the plugin routes include a Basic authentication challenge.
+- Corrected slug protection, preview behavior and authentication responses.
 
 ## [0.0.3] - 2026-11-19
 ### Added
-- Post meta fields in the mapping: keys in use, hidden keys listed apart, any key typed by hand.
+- Post meta discovery and manual key selection.
 ### Changed
-- Development: `composer run test:e2e`; Docker environments named `inttest` and `e2etest`.
+- Added browser test tooling and isolated Docker environments.
 
 ## [0.0.2] - 2026-11-15
 ### Changed
-- Development: CI checks whitespace, builds the ZIP, audits npm tools, runs integration tests on WordPress 7.1.4 and 6.4.
+- Expanded CI checks and WordPress compatibility testing.
 ### Fixed
-- A refused mapping shown again keeps its unfinished rows editable.
-- A sensitive field typed in a template asks for confirmation at once.
+- Improved recovery of unfinished mappings and sensitive-field confirmations.
 
 ## [0.0.1] - 2026-11-15
 ### Added
-- Feeds (private post type `kkce_feed`): slug, one or more post types, access, active flag, items per page.
-- Mapping rules Field, Fixed value, Template, Lookup table and Condition, with exceptions per post type.
-- Mapping editor with live preview; list of the feeds; settings page with diagnostics.
-- Core WordPress fields as sources; author e-mail and login never offered; sensitive fields only after confirmation.
-- Values normalized to the output type; every key in every item, `null` without a value.
-- Capability `kkce_read_export` for administrators; data removed on uninstall only when the setting is on.
-- Italian translation.
-- Development: PHPCS, PHPStan level 8, PHPUnit, Git hooks with secret scan, CI with SHA-pinned actions, wp-env and Playwright tests.
+- Feed configuration, five mapping rules, live preview, settings and core field sources.
+- Access capability, optional uninstall cleanup, translations and development tooling.
 ### Security
-- No external HTTP request while content is rendered.
+- Blocked WordPress HTTP API requests during content rendering.
