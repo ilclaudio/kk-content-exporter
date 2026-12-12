@@ -91,7 +91,8 @@ The release ZIP is built by `composer run build:zip` (`bin/build-zip.php`); the 
 working copy is prepared by `composer run svn:prepare` (`bin/svn-prepare.php`). Shared, unit-tested
 logic is in `bin/release-functions.php` (`KKCE_Release_Build_Unit_Test`).
 
-`composer run build:zip`:
+`composer run build:zip` (options after `--`, written exactly; any other argument, such as `-skip-checks`,
+stops the build):
 1. refuses to run when the working tree has uncommitted changes (`-- --allow-dirty` to override, for
    trial builds only), so a package always matches a commit;
 2. runs `composer run check` (`-- --skip-checks` to override);

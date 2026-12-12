@@ -142,6 +142,21 @@ class KKCE_Release_Build_Unit_Test extends KKCE_Unit_Test_Case {
 	}
 
 	/**
+	 * Regression: build:zip ignored a mistyped option (`-skip-checks`) and ran the checks without saying why.
+	 * Every argument that is not exactly a known option is reported, in the order given.
+	 */
+	public function test_unknown_options_are_reported() {
+		$known = array( '--allow-dirty', '--skip-checks' );
+
+		$this->assertSame( array(), kkce_release_unknown_options( array(), $known ) );
+		$this->assertSame( array(), kkce_release_unknown_options( array( '--skip-checks', '--allow-dirty' ), $known ) );
+		$this->assertSame(
+			array( '-skip-checks', '--skipchecks', '--SKIP-CHECKS', 'skip-checks', '--skip-checks=1', '' ),
+			kkce_release_unknown_options( array( '-skip-checks', '--allow-dirty', '--skipchecks', '--SKIP-CHECKS', 'skip-checks', '--skip-checks=1', '' ), $known )
+		);
+	}
+
+	/**
 	 * Missing required files are reported.
 	 */
 	public function test_missing_required_files_are_reported() {

@@ -11,7 +11,8 @@
  * and new files not yet added to Git are left out; (4) the package is verified: no development file and no
  * translation file (translations come from translate.wordpress.org, AGENTS/I18N.md), required files
  * present, versions aligned; (5) the ZIP is written with the folder
- * `kk-content-exporter/` at its root. Exit code 0 on success, 1 on any failure. Non-interactive.
+ * `kk-content-exporter/` at its root. Exit code 0 on success, 1 on any failure (also on an unknown option, so a
+ * mistyped `-skip-checks` is never ignored). Non-interactive.
  *
  * @package KKCE
  */
@@ -53,6 +54,12 @@ function kkce_build_remove_dir( string $dir ): void {
 	if ( ! rmdir( $dir ) ) {
 		kkce_build_fail( "cannot remove {$dir}" );
 	}
+}
+
+// A mistyped option stops the build instead of being ignored (a check that runs, or not, without notice).
+$kkce_unknown = kkce_release_unknown_options( $kkce_options, array( '--allow-dirty', '--skip-checks' ) );
+if ( array() !== $kkce_unknown ) {
+	kkce_build_fail( 'unknown option(s): ' . implode( ' ', $kkce_unknown ) . "\n  usage: composer run build:zip [-- --allow-dirty] [-- --skip-checks]" );
 }
 
 // 1. Clean working tree.

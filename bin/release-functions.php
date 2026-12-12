@@ -85,6 +85,18 @@ function kkce_release_package_files( string $ls_files, array $patterns ): array 
 }
 
 /**
+ * Command-line arguments that are not exactly one of the known options, so a mistyped option (`-skip-checks`)
+ * stops the script instead of being ignored.
+ *
+ * @param list<string> $args  Arguments after the script name.
+ * @param list<string> $known Known options, written exactly.
+ * @return list<string> The unknown arguments, in the order given.
+ */
+function kkce_release_unknown_options( array $args, array $known ): array {
+	return array_values( array_filter( $args, static fn( string $arg ): bool => ! in_array( $arg, $known, true ) ) );
+}
+
+/**
  * Files of a release ZIP, as paths relative to the plugin folder at its root.
  *
  * svn:prepare publishes these files, never the content of a folder: the ZIP holds exactly the verified list of
