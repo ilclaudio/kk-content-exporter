@@ -124,11 +124,14 @@ https://developer.wordpress.org/apis/security/validating/, https://developer.wor
   (`Rule_Evaluator::comparable()`), so `R&amp;D` stored by WordPress matches the typed `R&D`.
   A refused mapping is not stored at all: only its errors, reduced to a row number and two keys, without the
   names the user typed. Numbers must be finite (`1e400` is refused).
-  **Exception to VALIDATE** (operator decision of 2026-12-08): the mapping JSON is decoded as PHP arrays, which
-  cannot tell an object with keys `"0"`, `"1"`, ... from a list, nor an empty object from an empty list, and a
-  `null` optional field (`confirmed`, `options`) is read as absent. These shapes are accepted and rewritten in
-  the canonical form: the editor never sends them and the stored mapping is always rebuilt from closed lists.
-  Every other wrong type is refused.
+  **Exception to VALIDATE** (operator decision of 2026-12-08): the mapping JSON is decoded as PHP arrays
+  (`Mapping::decode()`), which cannot tell an object with keys `"0"`, `"1"`, ... from a list, nor an empty object
+  from an empty list. Where a list is expected (rows, chains of sources, cases, matches, `confirmed`) such an
+  object is accepted and rewritten as a list; where a map is expected (a row, the maps by post type, `options`)
+  a non-empty list is refused, and an empty `[]` counts as an empty map (accepted for `options`, refused where
+  the map must not be empty). A `null` `confirmed` is read as absent (no confirmation); a `null` `options`, like
+  every other `null` field, is refused (`format`). The editor never sends these shapes and the stored mapping is
+  always rebuilt from closed lists. Every other wrong type is refused.
 - **Forms** (feed editor, settings page): a container that is not a set of fields (`kkce_feed` or`n  `kkce_settings` sent as a text) is refused as a whole and reported, and the saved values stay.
   **Exception to VALIDATE** (operator decision of 2026-12-08): unknown names inside the container are ignored,
   without an error. Only the known fields are read, so nothing unknown is ever stored.
