@@ -97,10 +97,10 @@ real importer, the featured image, the redesigned mapping editor, the language (
 rows), the taxonomies, the guide page, the protection of feed slugs, the documentation of a user that only reads the
 feeds and the code clean-ups. The guide for the developers of an importer is `docs/reading-a-feed.md` (repository
 only, not in the package). Status: 1.0.0 (2026-11-27) and 1.0.1 (2026-11-28) were submitted to WordPress.org and
-reviewed, not published; 1.0.2 (2026-12-03) answers the second review (refused mappings not stored, free texts of a
-mapping sanitized, damaged settings on the safe side) and was submitted on 2026-12-03, awaiting review. Next: approval
-and publication through SVN; the 1.1.0 roadmap starts only after the publication. Version 1.0.3 is now
-in development, with stricter configuration validation and clearer notices for disabled feeds.
+reviewed, not published; 1.0.2 (2026-12-03) answered the second review (refused mappings not stored, free texts of a
+mapping sanitized, damaged settings on the safe side). 1.0.3, with stricter configuration validation and clearer
+notices for disabled feeds, was approved and published on WordPress.org on 2026-12-14
+(https://wordpress.org/plugins/kk-content-exporter/). Next: the 1.1.0 roadmap.
 
 
 ## REST API interoperability requirement
@@ -140,8 +140,9 @@ Available only on the maintainer machine through the `DEV/` symlink (ignored by 
 into public documentation):
 
 - `DEV/TODO/Plugin_WordPress_Export.md`: functional specification (what the plugin does).
-- `DEV/TODO/TODO_KKCE_Roadmap_1.0.md`: the plan in progress, the ordered work up to the first public release
-  (features, refactoring, interface, documentation); the earlier plans are in `DEV/TODO/Archived/`.
+- `DEV/TODO/TODO_KKCE_Roadmap_1.1.md`: the next plan, the ordered work towards 1.1.0; the roadmap to the first public
+  release (`DEV/TODO/Archived/TODO_KKCE_Roadmap_1.0.md`, closed on 2026-12-14) and the earlier plans are in
+  `DEV/TODO/Archived/`.
 - `DEV/TODO/README.md`: index of the operational plans (read at bootstrap); each plan is a
   `DEV/TODO/TODO_<Name>.md` file (rules: *Operational plans* in `AGENTS/AI_BEHAVIOR.md`).
 - `DEV/PROCEDURES/README.md`: index of the release and publication procedures (`PROC_<Name>.md`).
