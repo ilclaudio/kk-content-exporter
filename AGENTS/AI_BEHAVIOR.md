@@ -180,7 +180,8 @@ folder `DEV/TODO/PLANS/` (`DEV/` is a symlink ignored by Git, present only on th
 - One plan per file: `DEV/TODO/PLANS/TODO_<Name>.md` (for example `TODO_Feed_Mapping.md`). The prefix
   `TODO_` identifies a plan; decision records that drive work use the same prefix
   (`TODO_DECISIONE_<Topic>.md`). Documents that support the plans but are not plans (the functional
-  specification, case matrices, analyses, mockups) are kept in `DEV/TODO/PLANS/Archived/`.
+  specification, test lists, case matrices, analyses, mockups) stay beside the plans: in `DEV/TODO/PLANS/`
+  while in use (the functional specification always), in `DEV/TODO/PLANS/Archived/` once they are only history.
 - `DEV/TODO/PLANS/README.md` is the index: every plan has exactly one row with execution flag, priority
   (`Alta` / `Media` / `Bassa`), link, status and next action. Completed plans move to the
   *Piani completati* table with their closing date.

@@ -139,7 +139,7 @@ APIs (`register_post_meta()`, native meta boxes, the Settings API). See *Optiona
 Available only on the maintainer machine through the `DEV/` symlink (ignored by Git, never copied
 into public documentation):
 
-- `DEV/TODO/PLANS/Archived/Plugin_WordPress_Export.md`: functional specification (what the plugin does).
+- `DEV/TODO/PLANS/Plugin_WordPress_Export.md`: functional specification (what the plugin does).
 - `DEV/TODO/PLANS/TODO_KKCE_Roadmap_1.1.md`: the next plan, the ordered work towards 1.1.0; the roadmap to the first
   public release (`DEV/TODO/PLANS/Archived/TODO_KKCE_Roadmap_1.0.md`, closed on 2026-12-14) and the earlier plans are
   in `DEV/TODO/PLANS/Archived/`.
