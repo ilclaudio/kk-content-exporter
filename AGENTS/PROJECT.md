@@ -139,13 +139,13 @@ APIs (`register_post_meta()`, native meta boxes, the Settings API). See *Optiona
 Available only on the maintainer machine through the `DEV/` symlink (ignored by Git, never copied
 into public documentation):
 
-- `DEV/TODO/Plugin_WordPress_Export.md`: functional specification (what the plugin does).
-- `DEV/TODO/TODO_KKCE_Roadmap_1.1.md`: the next plan, the ordered work towards 1.1.0; the roadmap to the first public
-  release (`DEV/TODO/Archived/TODO_KKCE_Roadmap_1.0.md`, closed on 2026-12-14) and the earlier plans are in
-  `DEV/TODO/Archived/`.
-- `DEV/TODO/README.md`: index of the operational plans (read at bootstrap); each plan is a
-  `DEV/TODO/TODO_<Name>.md` file (rules: *Operational plans* in `AGENTS/AI_BEHAVIOR.md`).
-- `DEV/PROCEDURES/README.md`: index of the release and publication procedures (`PROC_<Name>.md`).
+- `DEV/TODO/PLANS/Archived/Plugin_WordPress_Export.md`: functional specification (what the plugin does).
+- `DEV/TODO/PLANS/TODO_KKCE_Roadmap_1.1.md`: the next plan, the ordered work towards 1.1.0; the roadmap to the first
+  public release (`DEV/TODO/PLANS/Archived/TODO_KKCE_Roadmap_1.0.md`, closed on 2026-12-14) and the earlier plans are
+  in `DEV/TODO/PLANS/Archived/`.
+- `DEV/TODO/PLANS/README.md`: index of the operational plans (read at bootstrap); each plan is a
+  `DEV/TODO/PLANS/TODO_<Name>.md` file (rules: *Operational plans* in `AGENTS/AI_BEHAVIOR.md`).
+- `DEV/TODO/PROCEDURES/README.md`: index of the release and publication procedures (`PROC_<Name>.md`).
 
 When the specification and the code disagree, stop and ask the operator which one is right.
 

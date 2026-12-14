@@ -42,11 +42,11 @@ order:
     checked for secrets, PHP syntax, PHPCS, PHPStan, unit tests and commit messages, and tell them to run
     `composer run hooks:install`. Do not run it yourself: it changes the Git configuration of the
     clone, so it is the operator's decision. If the value is `.githooks`, state that the hooks are active.
-14. Check whether the `DEV/TODO/` directory exists and is readable without emitting an error. Only when
-    that check succeeds, read `DEV/TODO/README.md` as the private operational-plan index. Do not read
-    linked plan documents or files under `DEV/TODO/Archived/` during bootstrap. If the directory or
-    its index is missing, unreadable, or a dangling link, state, in the operator's language:
-    `The DEV/TODO folder could not be read.` Then continue the bootstrap without presenting the
+14. Check whether the `DEV/TODO/PLANS/` directory exists and is readable without emitting an error. Only
+    when that check succeeds, read `DEV/TODO/PLANS/README.md` as the private operational-plan index. Do
+    not read linked plan documents or files under `DEV/TODO/PLANS/Archived/` during bootstrap. If the
+    directory or its index is missing, unreadable, or a dangling link, state, in the operator's language:
+    `The DEV/TODO/PLANS folder could not be read.` Then continue the bootstrap without presenting the
     plans table.
 15. When the index was read successfully, present a compact table of its unarchived plans, preserving
     its execution flag, priority, plan name, status, and next action. Before the table, explicitly
@@ -71,7 +71,7 @@ order:
 - `PROJECT.md`: purpose, scope, requirements, prefixes, boundaries, links to the private specification and plan.
 - `ARCHITECTURE.md`: plugin structure, lifecycle (bootstrap, activation, deactivation, uninstall),
   conventions, planned data model and endpoints, technology stack, canonical quality-check commands.
-- `AI_BEHAVIOR.md`: workflow rules, test-driven workflow, skills, operational plans (`DEV/TODO/TODO_*.md`),
+- `AI_BEHAVIOR.md`: workflow rules, test-driven workflow, skills, operational plans (`DEV/TODO/PLANS/TODO_*.md`),
   triggers, issue management, documentation duties, Definition of Done.
 - `CODING_STANDARDS.md`: coding constraints, WordPress security checklist, WordPress.org rules, i18n
   rules, verification matrix.
@@ -87,9 +87,9 @@ order:
   Trigger D, never at bootstrap; never committed.
 - `ISSUES_TODO.md`: ignored local backlog (symlink), ensured during bootstrap and read by issue workflows.
 - `ISSUES_RESOLVED.md`: ignored local archive (symlink), ensured during bootstrap and searched only when required.
-- `../DEV/TODO/README.md`: optional private operational-plan index; read only after confirming that
-  `DEV/TODO/` is accessible, without loading individual plans.
-- `../DEV/PROCEDURES/README.md`: optional private index of the release procedures (`PROC_*.md`); not read
+- `../DEV/TODO/PLANS/README.md`: optional private operational-plan index; read only after confirming that
+  `DEV/TODO/PLANS/` is accessible, without loading individual plans.
+- `../DEV/TODO/PROCEDURES/README.md`: optional private index of the release procedures (`PROC_*.md`); not read
   at bootstrap, only for release or publication work.
 
 

@@ -116,7 +116,7 @@ Slash alias: `/kkce-review [scope]`
 
 `[scope]` is a file or folder path (scoped review), `full` (full run) or `status` (state of the full
 run); without a scope, run `full`. The review before a WordPress.org submission is not a scope of
-this trigger: it is the private procedure `DEV/PROCEDURES/PROC_PreSubmission_Review.md`, which reuses
+this trigger: it is the private procedure `DEV/TODO/PROCEDURES/PROC_PreSubmission_Review.md`, which reuses
 the rules of `AGENTS/CODE_REVIEW.md`.
 
 The run is unattended: the operator's request authorizes the whole run (every phase, the baseline and the
@@ -355,7 +355,7 @@ audit above checks the whole plugin before a release.
 
 ### Location of the issue files
 `AGENTS/ISSUES_TODO.md` (active backlog) and `AGENTS/ISSUES_RESOLVED.md` (write-mostly archive) are
-local files ignored by Git, symlinked to the private folder `DEV/CODE_REVIEW/`. Bootstrap ensures they
+local files ignored by Git, symlinked to the private folder `DEV/TODO/CODE_REVIEW/`. Bootstrap ensures they
 exist but does not read them. They must never be committed.
 
 ### Reading policy

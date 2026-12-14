@@ -174,17 +174,17 @@ decides to expose abilities.
 ## Operational plans
 
 Complex features and multi-step changes are carried out through written plans kept in the private
-folder `DEV/TODO/` (a symlink ignored by Git, present only on the maintainer machine).
+folder `DEV/TODO/PLANS/` (`DEV/` is a symlink ignored by Git, present only on the maintainer machine).
 
 ### Files
-- One plan per file: `DEV/TODO/TODO_<Name>.md` (for example `TODO_Feed_Mapping.md`). The prefix
+- One plan per file: `DEV/TODO/PLANS/TODO_<Name>.md` (for example `TODO_Feed_Mapping.md`). The prefix
   `TODO_` identifies a plan; decision records that drive work use the same prefix
-  (`TODO_DECISIONE_<Topic>.md`). Other files in the folder (the functional specification, the index)
-  are not plans.
-- `DEV/TODO/README.md` is the index: every plan has exactly one row with execution flag, priority
+  (`TODO_DECISIONE_<Topic>.md`). Documents that support the plans but are not plans (the functional
+  specification, case matrices, analyses, mockups) are kept in `DEV/TODO/PLANS/Archived/`.
+- `DEV/TODO/PLANS/README.md` is the index: every plan has exactly one row with execution flag, priority
   (`Alta` / `Media` / `Bassa`), link, status and next action. Completed plans move to the
   *Piani completati* table with their closing date.
-- `DEV/TODO/Archived/` holds closed plans; they are never read unless the operator asks.
+- `DEV/TODO/PLANS/Archived/` holds closed plans; they are never read unless the operator asks.
 - Plans and the index are written in the operator's language: they are private and never published.
 
 ### Writing a plan
@@ -206,14 +206,14 @@ In the same change, add the plan's row to the index with the priority the operat
 - When the plan or the code turn out to be wrong, stop and ask the operator which one to follow; record
   the decision in the plan.
 - When a plan is complete, add the closing date and evidence, move its row to *Piani completati* and the
-  file to `DEV/TODO/Archived/` (update the links that point to it).
+  file to `DEV/TODO/PLANS/Archived/` (update the links that point to it).
 - Never copy plan contents into the repository, commit messages or pull requests: the public outcome is
   documented in the usual places (*Documentation* below).
 
 ### Procedures
 - Repeatable operational procedures (release, WordPress.org submission, SVN publication,
-  pre-submission review) live in `DEV/PROCEDURES/PROC_<Name>.md`, indexed by
-  `DEV/PROCEDURES/README.md`; the originals they were derived from are in `DEV/PROCEDURES/Archived/`.
+  pre-submission review) live in `DEV/TODO/PROCEDURES/PROC_<Name>.md`, indexed by
+  `DEV/TODO/PROCEDURES/README.md`; the originals they were derived from are in `DEV/TODO/PROCEDURES/Archived/`.
 - Read a procedure only when the task needs it, and follow it step by step: run and verify the steps
   the agent may run, stop at every stop condition, and leave to the operator what the rules reserve to
   them (Git commits, tags and pushes, `svn commit`, the submission and the replies to reviewers).
@@ -283,7 +283,7 @@ template, resolution flow). It is not read during bootstrap.
 | `vendor/` | Composer development dependencies | Never edit, never review, never ship |
 | `.phpunit.cache/`, `build/` | Tool caches and generated output | Never edit by hand |
 | `DEV/` | Symlink to private working material | Read when needed; modify only when the operator asks; never stage |
-| `AGENTS/ISSUES_TODO.md`, `AGENTS/ISSUES_RESOLVED.md`, `AGENTS/CODE_REVIEW_PROGRESS.md` | Local ignored files (the first two are symlinks to `DEV/CODE_REVIEW/`) | Write through the link; never replace the symlinks with regular files; never stage. When `DEV/` does not exist (fresh clone, CI) they are ordinary local files created by the bootstrap |
+| `AGENTS/ISSUES_TODO.md`, `AGENTS/ISSUES_RESOLVED.md`, `AGENTS/CODE_REVIEW_PROGRESS.md` | Local ignored files (the first two are symlinks to `DEV/TODO/CODE_REVIEW/`) | Write through the link; never replace the symlinks with regular files; never stage. When `DEV/` does not exist (fresh clone, CI) they are ordinary local files created by the bootstrap |
 | `tests/integration/wp-tests-config.local.php` | Local database settings | Never read its values, never stage |
 | `tests/routes/routes.config.json` | Local address and Application Passwords of the manual route checks | Never read, never stage; edit only `routes.config.example.json`, the operator fills in the copy |
 
